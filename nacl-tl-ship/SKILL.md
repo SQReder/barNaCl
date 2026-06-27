@@ -154,9 +154,14 @@ If config.yaml missing → use all fallback defaults. If YouGile missing → ski
 
 0b. **Nav-actions C2-DEFERRED backstop (independent of the six-status row):**
 
-   Scan the task's `verification_evidence` (graph `Task.verification_evidence`,
-   falling back to `status.json` → the task's `verification_evidence` string)
-   for an unresolved `nav-actions-C2-DEFERRED:<uc_id>` marker. This is
+   Scan the task's `verification_evidence` for an unresolved
+   `nav-actions-C2-DEFERRED:<uc_id>` marker. **Read `status.json` → the task's
+   `verification_evidence` string as the authoritative source** (ship runs as the
+   operator subagent, which has no graph-read tool; QA discharges the marker by
+   writing `status.json`, so that is where a cleared marker shows up). The graph
+   copy may lag and is advisory only — a `nav-actions-GREEN` in `status.json`
+   means the marker is discharged even if the graph still shows the old value.
+   This is
    orthogonal to the six-status value — a task can be PASS-status yet still
    carry the marker when its nav-actions Condition 2 was deferred at review and
    never discharged by QA (e.g. a verify-only task with no QA phase, or a UC

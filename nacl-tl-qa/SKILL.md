@@ -791,8 +791,10 @@ task whose evidence still carries an unresolved marker — so a UC that never ru
 QA cannot ship with the check silently skipped.)
 
 **Run this whenever a `nav-actions-C2-DEFERRED:<uc_id>` marker is present** on
-the task being QA'd (read `Task.verification_evidence` from the graph, falling
-back to `status.json` → the task's `verification_evidence` string):
+the task being QA'd. **`status.json` → the task's `verification_evidence` string
+is authoritative for this marker** (QA runs as the verifier subagent, which has
+no graph-write tool; the graph copy is a main-thread best-effort mirror). Read
+the marker from `status.json`; treat the graph copy as advisory only.
 
 1. **Identify the deferred entrypoint.** From the SA graph, read the UC's Form
    and its `HAS_INBOUND_ACTION` parent component(s) + affordance `label`(s)
@@ -808,8 +810,12 @@ back to `status.json` → the task's `verification_evidence` string):
 3. **Resolve the marker:**
    - **PASS** (trace captures the natural entrypoint): rewrite the evidence —
      replace `nav-actions-C2-DEFERRED:<uc_id>` with `nav-actions-GREEN:<uc_id>`
-     in `Task.verification_evidence` (graph) and the task's `verification_evidence`
-     (`status.json`). Record an "Entrypoint path" section in `qa-report.md`
+     in the task's `verification_evidence` string in `status.json` (authoritative
+     — write it here via the same mechanism QA uses for other `status.json`
+     updates). The graph `Task.verification_evidence` is mirrored best-effort by
+     the main thread when graph-write is available; ship reads `status.json`, so
+     the `status.json` write is the one that discharges the marker. Record an
+     "Entrypoint path" section in `qa-report.md`
      listing `parent screen → affordance label → target Form` with screenshot
      references.
    - **FAIL** (no natural-entrypoint navigation in the trace, or the affordance
