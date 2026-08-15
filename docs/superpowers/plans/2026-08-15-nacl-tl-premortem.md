@@ -192,7 +192,7 @@ CREATE INDEX index_risk_urgency IF NOT EXISTS  FOR (n:Risk) ON (n.urgency);
 
 - [ ] **Step 2: Update `nacl-core/SKILL.md`.**
   - Schema Reference bullet: `tl-schema.cypher — TL layer (3 node types...)` → `TL layer (5 node types: Task, Wave, APIEndpoint, Risk, Premortem)`.
-  - TL registry table: header `### TL Layer (7 skills)` → `(8 skills)`; add row `| nacl-tl-premortem | Pre-mortem risk gate (Risk/Premortem nodes) |`. (Decision, per design review: premortem qualifies for this core table because it writes graph nodes — the table's criterion.)
+  - TL registry table: header `### TL Layer (7 skills)` → `(8 skills)`; add row `| nacl-tl-premortem | Pre-mortem risk gate (Risk/Premortem nodes) |`. (Deliberate design decision to list it in the core table; do not re-derive a criterion from this and do not touch other rows.)
 
 - [ ] **Step 3: Update `docs/graph-schema.md`** — in the TL-layer section, document both node types and the four relationships using the same wording as Step 1's comment block (adapted to the doc's table/prose format; open the file and follow its local structure).
 
@@ -410,6 +410,7 @@ git commit -m "feat(premortem): release gate blocks on open blocking Risks"
 - Modify: `README.ru.md` (the Russian twin of that sentence — find with `grep -n "шестьдесят\|60" README.ru.md`)
 - Modify: `docs/skills-reference.md` + `docs/skills-reference.ru.md` (TL section table row)
 - Modify: `docs/agents.md:100` + `docs/agents.ru.md:100` region (strategist **Skills:** list)
+- Modify: `docs/skills-guide.md` (~line 89 table "which skill for which job" — add a premortem row; check `docs/skills-guide.ru.md` for a twin)
 - Modify: `CHANGELOG.md` (new `## [Unreleased]` section at top — the repo has no Unreleased section today; create it above `[2.24.0]`, Keep-a-Changelog format)
 
 - [ ] **Step 1: Routing** — add `nacl-tl-premortem` to both "Routes skills" occurrences in `.claude/agents/strategist.md` (frontmatter description and body).
@@ -438,7 +439,7 @@ Expected: FAIL (count mismatch is fine at this point — skills-for-codex not ye
 - [ ] **Step 7: Commit**
 
 ```bash
-git add .claude/agents/strategist.md scripts/codex-plugin-manifest.json scripts/plugin-manifest.json scripts/validate-codex-skills.py README.md README.ru.md docs/skills-reference.md docs/skills-reference.ru.md docs/agents.md docs/agents.ru.md CHANGELOG.md
+git add .claude/agents/strategist.md scripts/codex-plugin-manifest.json scripts/plugin-manifest.json scripts/validate-codex-skills.py README.md README.ru.md docs/skills-reference.md docs/skills-reference.ru.md docs/agents.md docs/agents.ru.md docs/skills-guide.md docs/skills-guide.ru.md CHANGELOG.md
 git commit -m "feat(premortem): register skill — routing, manifests, counts, docs"
 ```
 
@@ -455,8 +456,11 @@ git commit -m "feat(premortem): register skill — routing, manifests, counts, d
 - [ ] **Step 2: Validate skills** — Run: `python3 scripts/validate-codex-skills.py`
 Expected: PASS with 61 skills.
 
-- [ ] **Step 3: Run the build test suites** — Run: `node --test scripts/build-plugin.test.mjs tests/codex-plugin/scripts/codex-source-drift.test.mjs`
-Expected: all pass. If `codex-source-drift` fails on files unrelated to premortem (tl-qa/tl-review/tl-ship), that is the known stale-plugin drift — the rebuild in Step 1 fixes it; include those files in the commit.
+- [ ] **Step 3: Run the build test suites** — Run: `node --test scripts/build-plugin.test.mjs $(ls tests/codex-plugin/scripts/*.test.mjs | grep -v docker-e2e)`
+Expected: all pass. Notes:
+  - `codex-source-drift` failing on files unrelated to premortem (tl-qa/tl-review/tl-ship) is the known stale-plugin drift — Step 1's rebuild fixes it; include those files in the commit.
+  - A failure in `ci-ownership.test.mjs` or `nacl-agent-profiles.test.mjs` means a registration file this plan hasn't enumerated (ownership entry for the new skill dir, or an agent-profile skill list) — find it and update it at the ROOT level, never in generated trees.
+  - `plugin-docs.test.mjs` / `nacl-submission-readiness.test.mjs` failures usually mean a hard-coded doc sentence or pinned skill set missed in Task 7 Step 3's sweep — fix the source doc/count.
 
 - [ ] **Step 4: CI parity check** — Run: `node scripts/build-plugin.mjs --check`
 Expected: clean (no drift).
