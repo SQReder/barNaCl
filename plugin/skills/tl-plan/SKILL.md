@@ -989,6 +989,37 @@ Query Neo4j for DomainEntity:Order attributes
 
 ---
 
+## Pre-Mortem Pass (risky tasks only)
+
+After Task/Wave nodes are written and task files generated, select tasks
+matching ANY risk criterion:
+
+1. task involves a DB schema migration;
+2. task changes an existing APIEndpoint (path/shape/contract) rather than
+   adding a new one;
+3. task touches a DomainEntity with fan-in ≥ 3 distinct consumers
+   (UCs/forms/endpoints — count via graph traversal);
+4. task upgrades a dependency.
+
+For each selected task invoke `/nacl:tl-premortem <TASK-ID>` (strategist
+sub-agent). Verdict handling:
+
+- `go` — nothing changes.
+- `go_conditional` — mitigations are materialized: pre-flight checks become
+  task-file sub-steps; standalone mitigations become new TECH tasks placed
+  into the earliest wave that precedes the threatened task, linked
+  `(:Risk)-[:MITIGATED_BY]->(:Task)`; trap tests are noted in the task file's
+  test section.
+- `no_go` — re-plan ONCE for that task (revise approach with the premortem's
+  Tigers as input, regenerate the task, re-run the premortem). A second
+  `no_go` → USER GATE: present both premortems, ask the user to choose or
+  override.
+
+Tasks matching no criterion skip the pass — do not premortem trivial work.
+Report the pass in the Output Summary: `Premortems: N run (G go / C cond / X no-go)`.
+
+---
+
 ## Phase 4: Master Plan
 
 ### Step 4.1: Generate master-plan.md

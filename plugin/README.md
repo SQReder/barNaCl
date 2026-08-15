@@ -17,7 +17,7 @@ Do not install this plugin in a checkout that also has the repo-side symlinked s
 (`~/.claude/skills/nacl-*`) active — pick one channel. A SessionStart hook warns if both
 are detected.
 
-## Included skills (53)
+## Included skills (54)
 
 | Source dir | Plugin skill |
 | --- | --- |
@@ -62,6 +62,7 @@ are detected.
 | `nacl-tl-intake` | `skills/tl-intake` |
 | `nacl-tl-next` | `skills/tl-next` |
 | `nacl-tl-plan` | `skills/tl-plan` |
+| `nacl-tl-premortem` | `skills/tl-premortem` |
 | `nacl-tl-qa` | `skills/tl-qa` |
 | `nacl-tl-reconcile` | `skills/tl-reconcile` |
 | `nacl-tl-regression-test` | `skills/tl-regression-test` |

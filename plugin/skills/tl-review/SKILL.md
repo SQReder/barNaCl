@@ -225,6 +225,33 @@ Any row in the result set is a blocker. The check fails.
 
 #### Condition 2 — QA evidence references a natural entrypoint
 
+**Applicability (amended 2026-06-27 — review-before-QA ordering fix).**
+In the standard lifecycle, Frontend Review runs BEFORE QA, so QA
+artifacts do not yet exist when a UI UC is first reviewed. Requiring
+them at first-pass review made Condition 2 **structurally
+unsatisfiable** for every non-exempt actor-triggered UI UC, with no
+available override (the W4 signed-exception schema has not yet landed).
+To resolve that deadlock:
+
+- **If NO QA artifact exists yet for the UC** (no `.tl/tasks/UC###/qa-*.md`
+  present), Condition 2 is **DEFERRED, not failed**. Condition 1
+  (populated nav-actions) remains mandatory and is still enforced. The
+  review may emit a PASS-family headline on Condition 1 alone, and MUST
+  record `nav-actions-C2-DEFERRED:<uc_id>` as evidence so the deferred
+  natural-entrypoint check is visible and gets discharged downstream.
+  **The deferral is enforced by two downstream consumers, not by a
+  re-review:** (1) `nacl-tl-qa` verifies the natural entrypoint in its
+  trace and rewrites `nav-actions-C2-DEFERRED:<uc_id>` →
+  `nav-actions-GREEN:<uc_id>` (or fails with
+  `nav-actions-no-natural-entrypoint-evidence`); (2) `nacl-tl-ship`
+  refuses to ship any task whose evidence still carries an unresolved
+  `nav-actions-C2-DEFERRED` marker. A UC that never runs QA therefore
+  cannot ship with the check silently skipped.
+- **If a QA artifact DOES exist for the UC** (QA ran ahead of review, or
+  this is a re-review after QA), Condition 2 is **enforced** as specified
+  below. This is the point at which the natural-entrypoint proof becomes
+  checkable and is mandatory.
+
 The check is satisfied when at least one QA evidence artifact for the
 UC explicitly records a navigation step from a parent screen to the
 UC's Form via a captured `HAS_INBOUND_ACTION` affordance.
@@ -243,7 +270,10 @@ linked screenshots / Playwright traces). Acceptable evidence shapes:
   starts from a parent route and reaches the target Form via an
   affordance click — and which produced output at Step 6a above.
 
-If no such evidence is found, the check fails for the UC.
+If a QA artifact exists for the UC but none of it records such a
+natural-entrypoint navigation, the check fails for the UC. If no QA
+artifact exists yet, the check is DEFERRED per the Applicability note
+above (not failed).
 
 ### Gate Decision
 
@@ -251,15 +281,23 @@ If no such evidence is found, the check fails for the UC.
 |-----------|--------|
 | Both conditions hold for every non-exempt affected UC | **PROCEED**; record `nav-actions-GREEN:<uc_id>,<uc_id>,…` as evidence (one per affected UC); proceed to Step 8 with PASS-family headline allowed |
 | Condition 1 fails for any non-exempt affected UC | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (nav-actions-missing)`; the `Code judgment` line is `CHANGES REQUESTED` |
-| Condition 1 holds but Condition 2 fails for any non-exempt affected UC | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (nav-actions-no-natural-entrypoint-evidence)`; verdict is `CHANGES REQUESTED` |
+| Condition 1 holds, and no QA artifact exists yet for a non-exempt affected UC (first-pass review precedes QA) | **PROCEED (Condition 2 DEFERRED)**; record `nav-actions-C2-DEFERRED:<uc_id>` as evidence; PASS-family headline allowed; the deferred natural-entrypoint check is discharged downstream by `nacl-tl-qa` (rewrites the marker → `nav-actions-GREEN` or fails) and backstopped by `nacl-tl-ship` (refuses on an unresolved marker) |
+| Condition 1 holds, a QA artifact exists, but Condition 2 fails for any non-exempt affected UC | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (nav-actions-no-natural-entrypoint-evidence)`; verdict is `CHANGES REQUESTED` |
 | UC is exempt under `actor=SYSTEM` / `has_ui=false` / `entrypoint_type ∈ {deep-link-only, embed-only}` AND the exemption is recorded on the UseCase node OR carried by a signed exception (W4) | **EXEMPT**; record `nav-actions-EXEMPT:<uc_id>:<reason>` and proceed |
 
-**VERIFIED refused if nav-actions are missing or the QA evidence does
-not reference a natural entrypoint — override requires signed
-exception (W4).** The signed-exception schema is the same one used by
-the W1 repo-wide check gate; until W4 lands, the only override path
-is a signed exception filed under the schema W4 will publish. There
-is no inline operator-prompt override at this gate.
+**VERIFIED refused if nav-actions are missing (Condition 1), or if a
+QA artifact exists and its evidence does not reference a natural
+entrypoint (Condition 2) — override requires signed exception (W4).**
+Condition 2 is NOT a refusal when QA has not yet run for the UC; in
+that case it is DEFERRED (see the Applicability note above), the
+review proceeds on Condition 1, and the natural-entrypoint check is
+discharged downstream by `nacl-tl-qa` (which rewrites the
+`nav-actions-C2-DEFERRED` marker to `nav-actions-GREEN` or fails) and
+backstopped by `nacl-tl-ship` (which refuses to ship on an unresolved
+marker). The signed-exception schema is the
+same one used by the W1 repo-wide check gate; until W4 lands, the only
+override path is a signed exception filed under the schema W4 will
+publish. There is no inline operator-prompt override at this gate.
 
 ### Project-kind interaction
 
@@ -280,7 +318,12 @@ When the check passes for every non-exempt affected UC, write
 review artifact's `Evidence` section and to
 `Task.verification_evidence` alongside any test-GREEN /
 repo-checks-GREEN evidence already written. For exempt UCs, write
-`nav-actions-EXEMPT:<uc-id>:<reason>` on a separate line.
+`nav-actions-EXEMPT:<uc-id>:<reason>` on a separate line. For UCs
+where Condition 1 holds but QA has not yet run (Condition 2 deferred),
+write `nav-actions-C2-DEFERRED:<uc-id>` on a separate line; `nacl-tl-qa`
+discharges this marker (rewriting it to `nav-actions-GREEN` once the
+natural entrypoint is verified in its trace) and `nacl-tl-ship` refuses
+to ship while it remains unresolved.
 
 When the gate refuses, write the closed Codex `Status: BLOCKED`
 with workflow detail `nav-actions-missing` or
@@ -600,11 +643,11 @@ The headline is independent of the APPROVED / CHANGES REQUESTED verdict. It refl
 
 | Condition | Headline | `APPROVED` allowed? |
 |-----------|----------|---------------------|
-| Repo-wide gate GREEN AND nav-actions check GREEN/EXEMPT AND tests ran AND passed AND no warnings above threshold AND baseline resolved AND `new_failures.size == 0` | `REVIEW COMPLETE` | yes |
+| Repo-wide gate GREEN AND nav-actions check GREEN/EXEMPT/C2-DEFERRED AND tests ran AND passed AND no warnings above threshold AND baseline resolved AND `new_failures.size == 0` | `REVIEW COMPLETE` | yes |
 | Repo-wide gate RED / UNRUN / UNRUNNABLE on wave-tip | `REVIEW APPLIED — BLOCKED (repo-checks-*)` | no — VERIFIED refused; override requires signed exception (W4) |
 | Nav-actions check fails (Condition 1: missing HAS_INBOUND_ACTION on non-exempt affected UC) | `REVIEW APPLIED — BLOCKED (nav-actions-missing)` | no — VERIFIED refused; override requires signed exception (W4) |
-| Nav-actions check fails (Condition 2: QA evidence has no natural-entrypoint path) | `REVIEW APPLIED — BLOCKED (nav-actions-no-natural-entrypoint-evidence)` | no — VERIFIED refused; override requires signed exception (W4) |
-| Tests ran AND passed AND test author independence flag (MAJOR) | `REVIEW APPLIED — UNVERIFIED` | no |
+| Nav-actions check fails (Condition 2: a QA artifact exists but its evidence has no natural-entrypoint path) | `REVIEW APPLIED — BLOCKED (nav-actions-no-natural-entrypoint-evidence)` | no — VERIFIED refused; override requires signed exception (W4) |
+| Nav-actions Condition 1 holds but no QA artifact exists yet (first-pass review precedes QA) | Condition 2 DEFERRED — does NOT block; `nav-actions-C2-DEFERRED:<uc_id>` recorded; discharged downstream by `nacl-tl-qa` (marker → `nav-actions-GREEN` or fail) + `nacl-tl-ship` backstop | yes (on Condition 1) |
 | Tests ran AND passed AND no test imports the changed file(s) | `REVIEW APPLIED — UNVERIFIED` | no |
 | Tests ran AND postfix has failures BUT baseline could not be resolved | `REVIEW APPLIED — UNVERIFIED (no baseline)` | no |
 | `scripts.test` missing | `REVIEW HALTED — NO_INFRA` | no — `APPROVED` forbidden |
@@ -615,6 +658,8 @@ The headline is independent of the APPROVED / CHANGES REQUESTED verdict. It refl
 | Review blocked (CRITICAL stubs, or prerequisite unmet) | `REVIEW APPLIED — BLOCKED` | no |
 
 **`APPROVED` promotion rule (P4):** the verdict line `Code judgment: APPROVED` may only be written when the headline is `REVIEW COMPLETE`. Any other headline forbids `APPROVED`; the verdict line MUST be `Code judgment: CHANGES REQUESTED` (or `Code judgment: BLOCKED`). The previous "proceed to review but flag in report" loophole is removed.
+
+**The MAJOR test-author-independence flag is exempt from P4.** Per Step 6b it is non-blocking: it does NOT downgrade the headline and does NOT force `UNVERIFIED`. A run that is otherwise `REVIEW COMPLETE` stays `REVIEW COMPLETE` / `APPROVED` even when the flag is raised. The flag is recorded in the artifact and surfaced to downstream consumers (`nacl-tl-ship`, `nacl-tl-deliver`), and the retroactive regression test is recommended (not required). This is a deliberate decoupling: the flag's MAJOR magnitude reflects the real degree of author overlap, while the review-layer policy treats it as non-blocking; downstream consumers MAY still gate on the MAJOR magnitude at ship time.
 
 Both the headline and the APPROVED / CHANGES REQUESTED verdict appear in the review artifact as a **single combined status line** in this format:
 
@@ -628,10 +673,10 @@ or when issues exist:
 Workflow status: `REVIEW COMPLETE`. Code judgment: `CHANGES REQUESTED`. Action required: address 3 BE-3 stub-justifications.
 ```
 
-or when the runner could not fully verify:
+or when the runner could not fully verify a genuine coverage gap (note: this is NOT the test-author-independence flag, which is non-blocking and stays `REVIEW COMPLETE`):
 
 ```
-Workflow status: `REVIEW APPLIED — UNVERIFIED (test author overlap 80%)`. Code judgment: `APPROVED`. Action required: `/nacl:tl-regression-test --retroactive UC###`.
+Workflow status: `REVIEW APPLIED — UNVERIFIED (no test imports the changed files)`. Code judgment: `CHANGES REQUESTED`. Action required: add regression coverage for the changed files.
 ```
 
 The "Action required" field summarises the most urgent next step. If there are none, write `none`. This line MUST appear as the first content line of the review artifact's summary section.
@@ -1095,8 +1140,8 @@ Before deep review, verify these first:
 - [ ] Affected UC ids identified for the current review
 - [ ] Exemption flags read from graph (`actor`, `has_ui`, `entrypoint_type`)
 - [ ] `nav_actions_consumer_check` Cypher run; empty result OR every blocker covered by exemption / signed exception
-- [ ] QA evidence inspected for at least one natural-entrypoint path per non-exempt affected UC
-- [ ] `nav-actions-GREEN:<uc-ids>` recorded OR `nav-actions-EXEMPT:<uc-id>:<reason>` per exempt UC OR `REVIEW APPLIED — BLOCKED (nav-actions-*)` emitted
+- [ ] QA evidence inspected for at least one natural-entrypoint path per non-exempt affected UC **when a QA artifact exists**; if QA has not yet run, Condition 2 is deferred (not failed)
+- [ ] `nav-actions-GREEN:<uc-ids>` recorded OR `nav-actions-EXEMPT:<uc-id>:<reason>` per exempt UC OR `nav-actions-C2-DEFERRED:<uc-id>` per UC awaiting QA OR `REVIEW APPLIED — BLOCKED (nav-actions-*)` emitted
 
 ### Stub Gate
 - [ ] Registry read; files scanned for markers
