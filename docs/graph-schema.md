@@ -203,7 +203,7 @@ System Analysis nodes capture the "how the system is built" level — modules, u
 
 ## TL Layer
 
-Tech Lead nodes capture the implementation level — tasks, waves, and API endpoints.
+Tech Lead nodes capture the implementation level — tasks, waves, API endpoints, and pre-mortem risk assessments.
 
 ### Node Types
 
@@ -212,10 +212,18 @@ Tech Lead nodes capture the implementation level — tasks, waves, and API endpo
 | `Task` | A development task with phase tracking | `id`, `title`, `status`, `wave`, `priority`, `phase_be`, `phase_fe`, `phase_sync`, `phase_review_be`, `phase_review_fe`, `phase_qa`, `created`, `updated` |
 | `Wave` | A development wave (sprint-like grouping) | `id`, `number` |
 | `APIEndpoint` | An API endpoint implemented by a task | `id`, `path` |
+| `Risk` | A pre-mortem-identified failure mode | `id`, `scenario`, `category`, `classification`, `urgency`, `detection`, `mitigation`, `status`, `accepted_rationale` |
+| `Premortem` | A pre-mortem run against a task or use case | `id`, `verdict`, `date`, `target`, `created_by` |
 
 `status` values: `pending`, `in_progress`, `ready_for_review`, `approved`, `done`
 `priority` values: `critical`, `high`, `medium`, `low`
 Phase field values (all phase_* fields): `pending`, `in_progress`, `ready_for_review`, `approved`, `done`
+
+`Risk.category` values: `correctness`, `regression`, `contracts`, `data`, `performance`, `security`, `reliability`, `concurrency`, `observability`, `reversibility`, `ops`, `maintainability`, `agent-error`
+`Risk.classification` values: `tiger`, `paper`, `elephant`
+`Risk.urgency` values (tigers only; `NULL` otherwise): `blocking`, `hotfix`, `watch`
+`Risk.status` values: `open`, `mitigated`, `accepted` (`accepted_rationale` is required when `status` is `accepted`)
+`Premortem.verdict` values: `go`, `go_conditional`, `no_go`
 
 ### Relationship Types
 
@@ -224,17 +232,23 @@ Phase field values (all phase_* fields): `pending`, `in_progress`, `ready_for_re
 | `IN_WAVE` | `Task` → `Wave` | Task belongs to wave |
 | `DEPENDS_ON` | `Task` → `Task` | Dependency ordering |
 | `IMPLEMENTS` | `Task` → `APIEndpoint` | Task implements endpoint |
+| `ASSESSES` | `Premortem` → `Task`\|`UseCase` | A pre-mortem run assessed this task / use case |
+| `FOUND` | `Premortem` → `Risk` | Risk discovered by that pre-mortem run |
+| `THREATENS` | `Risk` → `Task`\|`DomainEntity`\|`APIEndpoint` | Concrete node named in the risk's failure mechanism |
+| `MITIGATED_BY` | `Risk` → `Task` | Mitigation materialized as a task; closing the task sets `Risk.status='mitigated'` |
 
 ### Constraints and Indexes
 
 | Type | Target | Field |
 |---|---|---|
-| Unique constraint | `Task`, `Wave`, `APIEndpoint` | `id` |
+| Unique constraint | `Task`, `Wave`, `APIEndpoint`, `Risk`, `Premortem` | `id` |
 | Index | `Task` | `status` |
 | Index | `Task` | `wave` |
 | Index | `Task` | `title` |
 | Index | `Wave` | `number` |
 | Index | `APIEndpoint` | `path` |
+| Index | `Risk` | `status` |
+| Index | `Risk` | `urgency` |
 
 ---
 
