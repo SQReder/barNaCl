@@ -232,9 +232,10 @@ GO / GO with conditions (list them) / NO-GO with justification.
 After the report above is produced:
 
 - Allocate ids client-side, mirroring the `DEC-NNN` convention in
-  `nacl-tl-fix`: read `MATCH (n:Premortem) RETURN n.id ORDER BY n.id DESC
-  LIMIT 1`, increment (`PM-001` if none); same pattern for `RISK-###`.
-- Write (one call, parameterized):
+  `nacl-tl-fix`: read via `mcp__neo4j__read-cypher` — `MATCH (n:Premortem)
+  RETURN n.id ORDER BY n.id DESC LIMIT 1`, increment (`PM-001` if none); same
+  pattern via `mcp__neo4j__read-cypher` for `RISK-###`.
+- Write via `mcp__neo4j__write-cypher` (one call, parameterized):
 
 ```cypher
 // Params: $pmId, $verdict, $target, $targetIds (Task/UC ids), $risks (list of maps)
