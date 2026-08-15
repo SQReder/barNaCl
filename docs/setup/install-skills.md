@@ -68,12 +68,12 @@ Inside Claude Code Desktop, run:
 /plugin install nacl@nacl
 ```
 
-Either option installs 53 of the 59 skills as `/nacl:<name>` slash commands and
+Either option installs 54 of the 60 skills as `/nacl:<name>` slash commands and
 7 agent profiles as `@nacl:<name>`. `nacl-goal` is excluded (it wraps the
 CLI-only `/goal` command, which Desktop cannot run); `nacl-postmortem` and the
 three `nacl-migrate*` skills are excluded as rare/repo-checkout-only; `nacl-core`
 is excluded as a shared library shipped whole at the plugin root, not as an
-invocable skill (6 exclusions total: 59 − 6 = 53). The neo4j MCP
+invocable skill (6 exclusions total: 60 − 6 = 54). The neo4j MCP
 server is still configured per-project by `/nacl:init`, not by the plugin.
 See [Graph Setup](graph-setup.md) for the Desktop graph-infrastructure
 specifics (Docker Desktop detection, sidecar autostart, the pinned
