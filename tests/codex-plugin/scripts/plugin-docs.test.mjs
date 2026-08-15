@@ -97,7 +97,7 @@ async function createFixture(t) {
   t.after(() => rm(root, { recursive: true, force: true }));
 
   const publicSkills = numberedNames("nacl-public", 10);
-  const workflows = numberedNames("nacl-workflow", 60);
+  const workflows = numberedNames("nacl-workflow", 61);
   const inventoryNames = [...publicSkills, ...workflows];
 
   for (const [english, russian] of corePairs) {
@@ -164,7 +164,7 @@ test("verifies all Wave 8 links, translation parity, the legacy allowlist, and g
   assert.match(result.stdout, /Status: VERIFIED/);
   assert.match(result.stdout, /Wave 8 Markdown files: 40/);
   assert.match(result.stdout, /Public skills \(10\):/);
-  assert.match(result.stdout, /Internal workflows \(60\):/);
+  assert.match(result.stdout, /Internal workflows \(61\):/);
   assert.match(result.stdout, /MCP tools \(25\):/);
 });
 

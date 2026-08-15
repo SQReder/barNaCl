@@ -4,6 +4,12 @@ All notable changes to NaCl (Natural Agent Control Language) will be documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **`nacl-tl-premortem`** — technical pre-mortem skill: graph-traversal blast radius, Tiger/Paper-Tiger/Elephant risk register stored as `Premortem`/`Risk` nodes, verdict as plan rework (GO / GO-with-conditions / NO-GO). Gates wired into `nacl-tl-fix` (Phase A.5, L2/L3), `nacl-tl-plan` (risky-task pass), `nacl-tl-hotfix` (compact, always), and a `nacl-tl-release` pre-merge check on open blocking Risks.
+- **`Risk` / `Premortem` node types** in `graph-infra/schema/tl-schema.cypher` (TL layer 3 → 5 node types).
+
 ## [2.24.0] — 2026-07-14
 
 **NaCl now works as a native Claude Code Desktop citizen.** Until this release the graph

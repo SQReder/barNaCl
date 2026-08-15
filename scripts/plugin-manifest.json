@@ -43,6 +43,7 @@
     "nacl-tl-intake",
     "nacl-tl-next",
     "nacl-tl-plan",
+    "nacl-tl-premortem",
     "nacl-tl-qa",
     "nacl-tl-reconcile",
     "nacl-tl-regression-test",
