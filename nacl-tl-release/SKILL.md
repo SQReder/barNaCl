@@ -361,6 +361,7 @@ the gates, and does NOT extend over multiple invocations.
    - **DO NOT** skip the pre-merge graph-proof gate. The type-aware gate at
      the top of Step 2 (feature PRs → Task-node check + MISSING TASK NODE
      halt; fix PRs → Decision/level check + UNRECORDED SPEC DRIFT halt;
+     premortem gate → open-blocking-Tiger check + OPEN BLOCKING RISK halt;
      status branching; REGRESSION exclusion) MUST run in every mode (P1 /
      0.14.0 contract). The direct-strategy carve-out changes which
      artifacts are produced, not whether the gate runs.
