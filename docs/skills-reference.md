@@ -198,7 +198,7 @@ They route into the internal catalog and preserve confirmation gates. The
 skills-only Codex layout is compatibility-only; ordinary users install the
 full plugin from the Codex UI.
 
-## Codex Internal Inventory (60)
+## Codex Internal Inventory (61)
 
 This generated inventory is defined by `plugins/nacl/resources/package-index.json`:
 
@@ -251,6 +251,7 @@ nacl-tl-hotfix
 nacl-tl-intake
 nacl-tl-next
 nacl-tl-plan
+nacl-tl-premortem
 nacl-tl-qa
 nacl-tl-reconcile
 nacl-tl-regression-test

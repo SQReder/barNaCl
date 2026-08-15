@@ -138,19 +138,25 @@ was unreachable or an override was requested without a rationale.
 
 ## Persisting the assessment
 
-When graph write access is available, persist the pre-mortem and its risks
-so downstream gates (release, hotfix, plan) can query them: a `Premortem`
-node carrying the verdict, date, and target, linked to the assessed
-Task/UseCase; one `Risk` node per scenario carrying scenario, category,
-classification, urgency, detection, mitigation, and status (`open` by
-default), linked from the `Premortem`. Link each risk to the concrete
-Task/DomainEntity/APIEndpoint its mechanism threatens. When a caller
-materializes a mitigation as a task, it links that task to the risk; closing
-the task moves the risk's status to `mitigated`. An override sets the risk's
-status to `accepted` with the required rationale attached.
+The current Codex pilot gateway (workflow gateway map group
+`tl-premortem-gap`, `gapCode: PREMORTEM_RESOURCE_UNAVAILABLE`) exposes
+no `Premortem` or `Risk` resource type. Graph persistence of the assessment
+is therefore **always unavailable through this gateway** — not conditional
+on a runtime capability check. Report the assessment inline in the chat
+report above and mark persistence `Status: NOT_RUN` on every run; never
+claim a `Premortem` or `Risk` node was written.
 
-When graph write access is unavailable, report the assessment inline and
-mark persistence `NOT_RUN` — do not claim the risks were recorded.
+The source Claude skill persists the pre-mortem so downstream gates
+(release, hotfix, plan) can query it: a `Premortem` node carrying the
+verdict, date, and target, linked to the assessed Task/UseCase; one `Risk`
+node per scenario carrying scenario, category, classification, urgency,
+detection, mitigation, and status (`open` by default), linked from the
+`Premortem` and from each threatened Task/DomainEntity/APIEndpoint; a
+materialized mitigation task links to its risk and closing it moves the
+risk to `mitigated`; an override sets `accepted` with the required
+rationale. This is preserved as the target methodology for a future gateway
+revision that adds the resource type — do not attempt it against the
+current pilot gateway.
 
 ## Quality rules
 
@@ -171,9 +177,7 @@ mark persistence `NOT_RUN` — do not claim the risks were recorded.
 - Read graph, task, and code state to build the blast radius and ground
   scenarios.
 - Generate, classify, and report failure scenarios and a verdict.
-- Persist the pre-mortem and its risks when graph write access and
-  confirmation are available.
-- Record a user override with its required rationale.
+- Record a user override with its required rationale in the chat report.
 
 ### Must Not Do
 
@@ -183,13 +187,18 @@ mark persistence `NOT_RUN` — do not claim the risks were recorded.
   mitigation task or a recorded rationale.
 - Retry a `no_go` loop more than once automatically.
 - Implement the assessed change as part of this skill.
+- Attempt to write a `Premortem` or `Risk` node, or claim persistence
+  succeeded: the pilot gateway has no resource type for either (see
+  `Persisting the assessment`).
 
 ### Conditional Tools And Actions
 
-- Graph reads and writes require an available graph connection; Graph-Down
-  halts blast-radius reconstruction.
-- Persisting the pre-mortem and risks requires graph write access and
-  confirmation.
+- Graph reads require an available graph connection; Graph-Down halts
+  blast-radius reconstruction.
+- Graph persistence of the pre-mortem and its risks is unconditionally
+  unavailable through the pilot gateway (`tl-premortem-gap`,
+  `PREMORTEM_RESOURCE_UNAVAILABLE`) — not a capability check, always skip
+  it and report `NOT_RUN`.
 - A second automatic `no_go` re-plan requires the first pre-mortem's
   blocking Tigers as explicit input.
 
@@ -197,7 +206,8 @@ mark persistence `NOT_RUN` — do not claim the risks were recorded.
 
 - Use `BLOCKED` when the graph is unreachable, the target cannot be
   resolved, or an override is requested without a rationale.
-- Use `NOT_RUN` when persistence is intentionally skipped (no write access).
+- Use `NOT_RUN` for the persistence step on every run (pilot-gateway gap,
+  not an intentional skip by the caller).
 - Use `PARTIALLY_VERIFIED` when the assessment ran but blast-radius data or
   scenario coverage is incomplete.
 - Use `UNVERIFIED` when the available evidence cannot support a confident
@@ -233,5 +243,7 @@ mark persistence `NOT_RUN` — do not claim the risks were recorded.
   properties instead of literal query syntax.
 - Report the closed `Status:` value alongside the verdict, per the TL Codex
   contract.
-- Report an unavailable graph or missing write access honestly instead of
-  assuming a sub-agent will materialize the persistence.
+- Report the pilot gateway's persistence gap plainly (`NOT_RUN` on every
+  run) instead of assuming a sub-agent will materialize the write, or
+  implying persistence is conditional on a capability that never appears
+  in the pilot's `read-preflight` tool set.

@@ -171,7 +171,7 @@ nacl-verify
 Они маршрутизируют работу во внутренний каталог и сохраняют confirmation gates. Codex-схема
 только со скиллами — legacy-совместимость; обычный путь идёт через полный плагин в UI.
 
-## Внутренний Codex-inventory (60)
+## Внутренний Codex-inventory (61)
 
 Этот сгенерированный inventory задан в `plugins/nacl/resources/package-index.json`:
 
@@ -224,6 +224,7 @@ nacl-tl-hotfix
 nacl-tl-intake
 nacl-tl-next
 nacl-tl-plan
+nacl-tl-premortem
 nacl-tl-qa
 nacl-tl-reconcile
 nacl-tl-regression-test
