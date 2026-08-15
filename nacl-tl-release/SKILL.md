@@ -473,6 +473,19 @@ specUpdateCommitPresent:<a spec-update commit is in the PR>, sourceMatchedDecisi
 > (older fixes predating trailer support) fall back to SHA-match
 > (`MATCH (d:Decision) WHERE d.source IN [<PR commit SHAs>]`) inside the classifier.
 
+**Open blocking-Tiger check (premortem gate).** For the tasks in this release:
+
+    // mcp__neo4j__read-cypher — Params: $taskIds
+    MATCH (pm:Premortem)-[:ASSESSES]->(t:Task) WHERE t.id IN $taskIds
+    MATCH (pm)-[:FOUND]->(r:Risk {classification:'tiger', urgency:'blocking', status:'open'})
+    RETURN r.id, r.scenario, t.id AS task
+
+Any row → HALT with status OPEN BLOCKING RISK — an open blocking Tiger means
+its mitigation task was never completed (`MITIGATED_BY` task not done) and the
+risk was not accepted. Resolution: complete the mitigation task, or the user
+overrides (`Risk.status='accepted'` + `accepted_rationale`). Same severity as
+a Verification gap.
+
 Present the merge plan. Each PR shows a **Graph proof** line — the classifier's `proof`
 string — which differs by PR type: `Task <status>` for features, `Decision <DEC> accepted`
 for L2/L3 fixes, `code-only (L<n>)` for L0/L1 fixes:
@@ -944,8 +957,26 @@ YouGile:
   Release notes posted
   Tasks closed: UC-028, UC-029
 
+Risk reminders:
+  RISK-014 (hotfix, opened 2026-08-02) — UC-028: payment webhook retry storm under provider outage
+  RISK-021 (hotfix, opened 2026-08-10) — UC-029: scene prompt cache poisoning on concurrent edits
+
 ===============================================
 ```
+
+**Risk reminders** — same read pattern as the Step 2 premortem gate, filtered
+to `urgency:'hotfix'` instead of `urgency:'blocking'` (still `status:'open'`),
+for the tasks in this release:
+
+    // mcp__neo4j__read-cypher — Params: $taskIds
+    MATCH (pm:Premortem)-[:ASSESSES]->(t:Task) WHERE t.id IN $taskIds
+    MATCH (pm)-[:FOUND]->(r:Risk {urgency:'hotfix', status:'open'})
+    RETURN r.id, r.scenario, pm.date AS date, t.id AS task
+
+List each row as `<r.id> (hotfix, opened <pm.date>) — <t.id>: <r.scenario>`
+(`Risk` carries no date of its own; the date is the pre-mortem run's `pm.date`
+that found it). This does NOT halt the release (hotfix, not blocking) — it is
+a reminder line only. If the query returns no rows, print `Risk reminders: none`.
 
 **Per-UC evidence-level values** (populate from `t.verification_evidence` in the graph query from Step 2):
 
@@ -1028,6 +1059,8 @@ upstream verdict tokens (`upstream-sync-unverified`,
   RELEASE HALTED — UNRECORDED SPEC DRIFT
     — Step 2 / 1b fix PR changes behavior but no accepted Decision node
       backs it (and no L0/L1 code-only Fix-level marker explains it).
+  RELEASE HALTED — OPEN BLOCKING RISK
+    — Step 2 premortem gate found an open blocking Risk (Tiger) on a release task.
   RELEASE INCOMPLETE — REGRESSION
     — any UC has REGRESSION status.
 
@@ -1052,6 +1085,8 @@ Graph:
   IntakeItems stamped with v0.1.0: 1 node updated
 
 Release: https://github.com/org/repo/releases/tag/v0.1.0
+
+Risk reminders: none
 
 ===============================================
 ```
