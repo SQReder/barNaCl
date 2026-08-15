@@ -67,10 +67,10 @@ test("two clean Codex builds are byte-identical and contain exact public/workflo
     assert.equal(await treeDigest(first), await treeDigest(second));
     const index = JSON.parse(await readFile(path.join(first, "resources", "package-index.json"), "utf8"));
     assert.equal(index.publicEntrySkills.length, 10);
-    assert.equal(index.internalWorkflows.length, 60);
+    assert.equal(index.internalWorkflows.length, 61);
     const parity = JSON.parse(await readFile(path.join(first, "resources", "references", "workflow-parity-baseline.json"), "utf8"));
     assert.equal(parity.sourceChain, "root -> skills-for-codex -> plugins/nacl");
-    assert.equal(parity.byteIdenticalCount + parity.deliberateDivergences.length, 60);
+    assert.equal(parity.byteIdenticalCount + parity.deliberateDivergences.length, 61);
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }

@@ -73,7 +73,7 @@
     },
     {
       "id": "shared-read",
-      "workflows": ["nacl-core", "nacl-goal", "nacl-postmortem"],
+      "workflows": ["nacl-core", "nacl-goal", "nacl-postmortem", "nacl-tl-premortem"],
       "sequence": "read-preflight",
       "supported": "installation, project, health, schema, and count summary",
       "gapCode": "NAMED_QUERY_UNAVAILABLE",

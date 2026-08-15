@@ -1,6 +1,6 @@
 # Packaged workflow migration record
 
-The Codex plugin keeps the current 60-workflow methodology as internal
+The Codex plugin keeps the current 61-workflow methodology as internal
 resources and exposes ten bounded conductor skills for discovery. This avoids
 the initial skill-description budget problem without changing workflow names,
 closed statuses, confirmation gates, or the Claude Code source distribution.

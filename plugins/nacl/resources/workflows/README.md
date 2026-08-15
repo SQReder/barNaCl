@@ -1,6 +1,6 @@
 # Packaged NaCl workflows
 
-This directory contains the 60 current Codex-adapted NaCl workflows as
+This directory contains the 61 current Codex-adapted NaCl workflows as
 internal plugin resources. Codex discovers only the ten conductor skills under
 the plugin's top-level `skills/` directory. A conductor loads one relevant
 workflow from this directory after `nacl_installation_doctor` verifies that the

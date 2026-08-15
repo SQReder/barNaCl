@@ -11,7 +11,7 @@ Call `nacl_installation_doctor` once. Continue normally only when it returns
 If it returns `status=FAILED` and `mode=both`, the only allowed recovery is the
 bounded user-skill migration corridor. Call `nacl_legacy_symlinks_plan`, show
 every exact symlink path, target, parity class, blocker, and the total against
-the fixed 60-name catalog, then stop. Never call apply when the plan has a
+the fixed 61-name catalog, then stop. Never call apply when the plan has a
 blocker: unknown `nacl-*` artifacts, broken links, real files/directories,
 unsafe skill roots, or target/hash drift require manual inspection and remain
 `BLOCKED`. For a ready plan, call `nacl_legacy_symlinks_apply` only after the

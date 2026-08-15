@@ -11,7 +11,7 @@ This appendix is only for an existing Codex installation that used user-level Na
 
 Plugin mode and legacy skill-link mode must not coexist. The installation doctor reports `mode=both` as `FAILED`, and all project and graph workflows stop until one mode remains.
 
-The bounded migration recognizes a fixed catalog of 60 legacy `nacl-*` links. It never deletes link targets, real files, real directories, unknown artifacts, project data, graph state, agent profiles, or Keychain state. Broken links, changed hashes, unsafe roots, and unknown `nacl-*` entries block automatic apply.
+The bounded migration recognizes a fixed catalog of 61 legacy `nacl-*` links. It never deletes link targets, real files, real directories, unknown artifacts, project data, graph state, agent profiles, or Keychain state. Broken links, changed hashes, unsafe roots, and unknown `nacl-*` entries block automatic apply.
 
 <!-- doc-key: detect -->
 ## Detect the current mode
@@ -33,7 +33,7 @@ Call nacl_installation_doctor exactly once with no arguments. Report status, mod
 Ask Codex:
 
 ```text
-Run nacl_legacy_symlinks_plan only. Show every recognized entry, its target, parity class, blockers, accepted and missing counts against the fixed 60-name catalog, planToken, and returned confirmation. Do not apply.
+Run nacl_legacy_symlinks_plan only. Show every recognized entry, its target, parity class, blockers, accepted and missing counts against the fixed 61-name catalog, planToken, and returned confirmation. Do not apply.
 ```
 
 Review every entry. Apply is allowed only when the plan is current, has no blocker, and recognizes only symlinks from the fixed catalog. A real file, directory, broken link, unknown artifact, target mismatch, or hash drift remains `BLOCKED`; do not rename or delete it automatically.

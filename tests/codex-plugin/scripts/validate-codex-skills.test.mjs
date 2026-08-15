@@ -63,7 +63,7 @@ description: ${description}
 
 async function createSkillsRoot() {
   const root = await mkdtemp(path.join(os.tmpdir(), "nacl-skill-validator-"));
-  for (let index = 0; index < 60; index += 1) {
+  for (let index = 0; index < 61; index += 1) {
     const name = skillName(index);
     const skillDirectory = path.join(root, name);
     await mkdir(skillDirectory);
@@ -156,15 +156,15 @@ function resolvePinnedPyYAML() {
   return resolved;
 }
 
-test("uses the vendored validator to cover exactly all 60 Codex skills", () => {
+test("uses the vendored validator to cover exactly all 61 Codex skills", () => {
   const result = runValidator(skillsRoot);
 
   assert.equal(result.status, 0, result.combined);
-  assert.match(result.combined, /Validated count: 60/);
+  assert.match(result.combined, /Validated count: 61/);
   assert.match(result.combined, /Status: VERIFIED/);
   assert.equal(
     result.stdout.split("\n").filter((line) => line.startsWith("CHECKED ")).length,
-    60,
+    61,
   );
 });
 
@@ -282,7 +282,7 @@ test("validation is recursively byte-for-byte read-only across repeated runs", a
       path.join(isolatedVendor, filename),
     );
   }
-  for (let index = 0; index < 60; index += 1) {
+  for (let index = 0; index < 61; index += 1) {
     const name = skillName(index);
     const skillDirectory = path.join(isolatedSkills, name);
     await mkdir(skillDirectory);
@@ -383,7 +383,7 @@ test("fails count drift caused by an immediate non-nacl skill directory", async 
   const result = runValidator(root);
 
   assert.equal(result.status, 1, result.combined);
-  assert.match(result.combined, /Expected exactly 60 Codex skills, found 61/);
+  assert.match(result.combined, /Expected exactly 61 Codex skills, found 62/);
   assert.match(result.combined, /CHECKED .*\/other\/SKILL\.md/);
   assert.match(result.combined, /Status: FAILED/);
 });

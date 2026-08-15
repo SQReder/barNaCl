@@ -94,12 +94,12 @@ async function loadCatalog(pluginRoot) {
     readFile(path.join(pluginRoot, "resources", "references", "workflow-parity-baseline.json"), "utf8").then(JSON.parse),
   ]);
   const names = index?.internalWorkflows;
-  if (!Array.isArray(names) || names.length !== 60 || new Set(names).size !== 60) {
-    throw fail("LEGACY_CATALOG_INVALID", "The packaged legacy workflow catalog is not the exact 60-name set.", {}, "FAILED");
+  if (!Array.isArray(names) || names.length !== 61 || new Set(names).size !== 61) {
+    throw fail("LEGACY_CATALOG_INVALID", "The packaged legacy workflow catalog is not the exact 61-name set.", {}, "FAILED");
   }
   if (
     parity?.schemaVersion !== 2 ||
-    parity?.codexRootWorkflowCount !== 60 ||
+    parity?.codexRootWorkflowCount !== 61 ||
     !Array.isArray(parity?.deliberateDivergences) ||
     !Array.isArray(parity?.historicalLegacyTargets)
   ) {

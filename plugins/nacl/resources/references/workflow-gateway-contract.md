@@ -1,7 +1,7 @@
 # Packaged Workflow To Gateway Contract
 
 This is the executable routing boundary for the ten public NaCl entries and the
-60 internal workflows. The deterministic map is
+61 internal workflows. The deterministic map is
 [`workflow-gateway-map.json`](workflow-gateway-map.json). A workflow may use
 only a tool named by its mapped sequence. It may not submit an endpoint,
 credential, filesystem state root, or arbitrary graph statement.

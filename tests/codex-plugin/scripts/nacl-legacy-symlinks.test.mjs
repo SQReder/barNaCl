@@ -87,7 +87,7 @@ async function materializeAuditedLegacyTargets(root) {
   return sources;
 }
 
-test("actual 60-link audited-base installation is a recognized migration plan", async () => {
+test("actual 61-link audited-base installation is a recognized migration plan", async () => {
   const targetRoot = await mkdtemp(path.join(os.tmpdir(), "nacl-audited-legacy-targets-"));
   const names = await exactNames();
   const historicalSources = await materializeAuditedLegacyTargets(targetRoot);
@@ -95,7 +95,7 @@ test("actual 60-link audited-base installation is a recognized migration plan", 
   try {
     const plan = await planLegacySymlinkRemoval({ home, pluginRoot });
     if (plan.status === "BLOCKED") {
-      assert.equal(plan.entries.length, 55);
+      assert.equal(plan.entries.length, 56);
       assert.deepEqual(
         plan.blockers.map(({ name, reason }) => ({ name, reason })),
         [...auditedLegacyHashes.keys()].sort().map((name) => ({
@@ -106,9 +106,9 @@ test("actual 60-link audited-base installation is a recognized migration plan", 
     }
     assert.equal(plan.status, "VERIFIED");
     assert.equal(plan.code, "LEGACY_SYMLINK_PLAN_READY");
-    assert.equal(plan.catalogSize, 60);
-    assert.equal(plan.foundCount, 60);
-    assert.equal(plan.entries.length, 60);
+    assert.equal(plan.catalogSize, 61);
+    assert.equal(plan.foundCount, 61);
+    assert.equal(plan.entries.length, 61);
     assert.equal(plan.missingCount, 0);
     assert.deepEqual(plan.blockers, []);
     assert.deepEqual(
@@ -150,25 +150,25 @@ test("one-byte drift from an accepted audited-base target remains blocked", asyn
   }
 });
 
-test("plan recognizes the exact 60 catalog with 21 accepted divergences and allows missing entries", async () => {
+test("plan recognizes the exact 61 catalog with 21 accepted divergences and allows missing entries", async () => {
   const names = await exactNames();
-  assert.equal(names.length, 60);
+  assert.equal(names.length, 61);
   const { home } = await makeHome(names);
   try {
     const plan = await planLegacySymlinkRemoval({ home, pluginRoot });
     assert.equal(plan.status, "VERIFIED");
     assert.equal(plan.code, "LEGACY_SYMLINK_PLAN_READY");
-    assert.equal(plan.catalogSize, 60);
-    assert.equal(plan.entries.length, 60);
+    assert.equal(plan.catalogSize, 61);
+    assert.equal(plan.entries.length, 61);
     assert.equal(plan.missingCount, 0);
     assert.equal(plan.entries.filter((entry) => entry.parity === "deliberate-divergence").length, 21);
-    assert.equal(plan.entries.filter((entry) => entry.parity === "byte-identical").length, 39);
+    assert.equal(plan.entries.filter((entry) => entry.parity === "byte-identical").length, 40);
     assert.equal(plan.confirmation, `REMOVE_LEGACY_NACL_SYMLINKS:${plan.planToken}`);
 
     await rm(path.join(home, ".agents", "skills", names[0]));
     const missing = await planLegacySymlinkRemoval({ home, pluginRoot });
     assert.equal(missing.status, "VERIFIED");
-    assert.equal(missing.entries.length, 59);
+    assert.equal(missing.entries.length, 60);
     assert.equal(missing.missingCount, 1);
     assert.notEqual(missing.planToken, plan.planToken);
   } finally {

@@ -11,7 +11,7 @@
 
 Режим плагина и режим legacy skill links не должны сосуществовать. Installation doctor сообщает `mode=both` как `FAILED`, а все project и graph workflows останавливаются, пока не останется один режим.
 
-Ограниченная миграция распознаёт фиксированный каталог из 60 legacy-ссылок `nacl-*`. Она никогда не удаляет targets ссылок, реальные файлы, реальные директории, неизвестные артефакты, данные проекта, состояние графа, профили агентов или состояние Keychain. Broken links, изменившиеся hashes, небезопасные корни и неизвестные `nacl-*` entries блокируют автоматический apply.
+Ограниченная миграция распознаёт фиксированный каталог из 61 legacy-ссылок `nacl-*`. Она никогда не удаляет targets ссылок, реальные файлы, реальные директории, неизвестные артефакты, данные проекта, состояние графа, профили агентов или состояние Keychain. Broken links, изменившиеся hashes, небезопасные корни и неизвестные `nacl-*` entries блокируют автоматический apply.
 
 <!-- doc-key: detect -->
 ## Определение текущего режима
@@ -33,7 +33,7 @@ Call nacl_installation_doctor exactly once with no arguments. Report status, mod
 Попросите Codex:
 
 ```text
-Run nacl_legacy_symlinks_plan only. Show every recognized entry, its target, parity class, blockers, accepted and missing counts against the fixed 60-name catalog, planToken, and returned confirmation. Do not apply.
+Run nacl_legacy_symlinks_plan only. Show every recognized entry, its target, parity class, blockers, accepted and missing counts against the fixed 61-name catalog, planToken, and returned confirmation. Do not apply.
 ```
 
 Проверьте каждый entry. Apply разрешён только когда план актуален, не содержит blocker и распознаёт только symlinks из фиксированного каталога. Реальный файл, директория, broken link, неизвестный артефакт, target mismatch или hash drift остаётся `BLOCKED`; не переименовывайте и не удаляйте его автоматически.

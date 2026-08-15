@@ -125,10 +125,10 @@ test("public discovery stays within the bounded ten-skill routing budget", async
   );
 });
 
-test("package index includes all 60 internal workflows and critical resource classes", async () => {
+test("package index includes all 61 internal workflows and critical resource classes", async () => {
   const index = await readJson(indexPath);
-  assert.equal(index.internalWorkflows.length, 60);
-  assert.equal(new Set(index.internalWorkflows).size, 60);
+  assert.equal(index.internalWorkflows.length, 61);
+  assert.equal(new Set(index.internalWorkflows).size, 61);
   for (const workflow of index.internalWorkflows) {
     await lstat(path.join(pluginRoot, "resources", "workflows", workflow, "SKILL.md"));
   }
@@ -142,7 +142,7 @@ test("every legacy-discovered workflow reaches the double-install preflight", as
   const legacyRoot = path.join(repoRoot, "skills-for-codex");
   const entries = (await readdir(legacyRoot, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory() && entry.name.startsWith("nacl-"));
-  assert.equal(entries.length, 60);
+  assert.equal(entries.length, 61);
   for (const entry of entries) {
     const skillPath = path.join(legacyRoot, entry.name, "SKILL.md");
     const content = await readFile(skillPath, "utf8");
@@ -178,7 +178,7 @@ test("strict plugin closure gate passes", () => {
   });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /Status: VERIFIED/);
-  assert.match(result.stdout, /Internal workflows: 60/);
+  assert.match(result.stdout, /Internal workflows: 61/);
   assert.match(result.stdout, /Markdown inline code paths: [1-9][0-9]*/);
   assert.match(result.stdout, /Markdown command paths: 0/);
 });

@@ -57,6 +57,6 @@ Start with `nacl-ba`, continue with `nacl-sa`, and use `nacl-tl` for planning an
 - [Workflows](workflows.md) — end-to-end routes.
 - [Graph Setup](setup/graph-setup.md) — local, create, and connect modes.
 - [Skills Guide](skills-guide.md) — select one of the ten public skills.
-- [Skills Reference](skills-reference.md) — exact ten-public/sixty-internal inventory.
+- [Skills Reference](skills-reference.md) — exact ten-public/sixty-one-internal inventory.
 - [Configuration](configuration.md) — `config.yaml`, secrets, and server routing.
 - [Platform guides](setup/install-macos.md) — macOS; [Linux](setup/install-linux.md); [Windows](setup/install-windows.md).
