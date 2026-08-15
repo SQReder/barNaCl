@@ -250,10 +250,10 @@ UNWIND $targetIds AS tid
 WITH DISTINCT pm
 UNWIND $risks AS rk
   MERGE (r:Risk {id:rk.id})
+  ON CREATE SET r.status='open'
   SET r.scenario=rk.scenario, r.category=rk.category,
       r.classification=rk.classification, r.urgency=rk.urgency,
-      r.detection=rk.detection, r.mitigation=rk.mitigation,
-      r.status='open'
+      r.detection=rk.detection, r.mitigation=rk.mitigation
   MERGE (pm)-[:FOUND]->(r)
 ```
 

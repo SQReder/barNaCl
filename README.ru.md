@@ -154,7 +154,7 @@ NaCl/
   .claude/agents/       когнитивные Claude-профили
   nacl-ba-*/            14 корневых BA-скиллов
   nacl-sa-*/            10 корневых SA-скиллов
-  nacl-tl-*/            26 корневых TL-скиллов
+  nacl-tl-*/            27 корневых TL-скиллов
   nacl-migrate-*/       3 детерминированных migration-скилла
   nacl-core/            общие graph и language helpers
   nacl-render/          рендеринг Markdown и Mermaid

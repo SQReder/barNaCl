@@ -144,7 +144,7 @@ Skills are **not** preloaded into agents. The orchestrator passes the specific s
                 opus (18)             sonnet (34)           haiku (6)
               ┌─────────────┐    ┌──────────────────┐    ┌──────────┐
   effort:high │ strategist  │    │                  │    │          │
-              │ (12 skills) │    │                  │    │          │
+              │ (13 skills) │    │                  │    │          │
               │ orchestrator│    │                  │    │          │
               │ (4 skills)  │    │                  │    │          │
               ├─────────────┤    ├──────────────────┤    │          │
@@ -190,7 +190,7 @@ See platform-specific guides: [macOS](setup/install-macos.md) | [Linux](setup/in
 
 1. **Thinkers don't write _code_.** The strategist has no Write or Edit tools — it reads, analyzes, and returns verdicts, so a reviewer can't silently "fix" code during review. The refinement the `diagnostician` adds: an Opus agent _may_ write **specifications** (docs, `.tl/*` artifacts, graph nodes) and still respect this principle, as long as it writes no production code and does not commit. The firewall that matters is **spec author ≠ code author** — the diagnostician authors the spec, the Sonnet core writes and commits the code. (The `analyst` agent is the same shape at Sonnet tier: it writes BA/SA specs, never code.)
 
-2. **Skills load on demand.** Agents don't preload skills via the `skills:` frontmatter field. 12 skills at 200-400 lines each would consume 2400-4800 lines of context before any work begins.
+2. **Skills load on demand.** Agents don't preload skills via the `skills:` frontmatter field. 13 skills at 200-400 lines each would consume 2600-5200 lines of context before any work begins.
 
 3. **Orchestrators never fork.** Orchestrators run in the main session so they can interact with the user at decision gates. They delegate via the Agent tool, not `context: fork`.
 

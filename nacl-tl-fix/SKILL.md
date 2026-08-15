@@ -1283,6 +1283,7 @@ Root cause: [what caused it]
 Level: L0/L1/L2/L3
 Status: <PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION>
 Fix-decision: DEC-NNN[, DEC-NNN ...] | none      ← Decision(s) authored in Step 5 (none for L0/L1); mirrors the commit trailer
+Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) | skipped (L0/L1)
 
 Docs updated:
   [file list or "— (L0/L1, docs are current)"]

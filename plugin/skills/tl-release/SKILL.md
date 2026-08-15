@@ -474,14 +474,21 @@ specUpdateCommitPresent:<a spec-update commit is in the PR>, sourceMatchedDecisi
 > (older fixes predating trailer support) fall back to SHA-match
 > (`MATCH (d:Decision) WHERE d.source IN [<PR commit SHAs>]`) inside the classifier.
 
-**Open blocking-Tiger check (premortem gate).** For the tasks in this release:
+**Open blocking-Tiger check (premortem gate).** For the tasks in this release, run
+BOTH queries — either one returning a row means an open blocking Tiger is still
+attached to a release task:
 
     // mcp__neo4j__read-cypher — Params: $taskIds
     MATCH (pm:Premortem)-[:ASSESSES]->(t:Task) WHERE t.id IN $taskIds
     MATCH (pm)-[:FOUND]->(r:Risk {classification:'tiger', urgency:'blocking', status:'open'})
     RETURN r.id, r.scenario, t.id AS task
 
-Any row → HALT with status OPEN BLOCKING RISK — an open blocking Tiger means
+    // mcp__neo4j__read-cypher — Params: $taskIds
+    MATCH (r:Risk {classification:'tiger', urgency:'blocking', status:'open'})-[:THREATENS|MITIGATED_BY]->(t:Task)
+    WHERE t.id IN $taskIds
+    RETURN r.id, r.scenario, t.id AS task
+
+Any row from either query → HALT with status OPEN BLOCKING RISK — an open blocking Tiger means
 its mitigation task was never completed (`MITIGATED_BY` task not done) and the
 risk was not accepted. Resolution: complete the mitigation task, or the user
 overrides (`Risk.status='accepted'` + `accepted_rationale`). Same severity as
@@ -921,6 +928,7 @@ On start, if `.tl/release-status.json` exists:
 | Fix PR: spec-changing fix with no accepted Decision (Step 2 / 1b) | RELEASE HALTED — UNRECORDED SPEC DRIFT. Run /nacl:tl-fix to record the Decision, or /nacl:tl-diagnose. (A fix PR is never halted for lacking a Task node.) |
 | PR merged but UC was UNVERIFIED | Halt BEFORE merge. Ask user: "UC### is UNVERIFIED — merge to main without test coverage? [yes/no] Default: no". Never auto-merge UNVERIFIED. If user answers yes, merge proceeds with override note. |
 | Any UC has REGRESSION status | RELEASE INCOMPLETE — REGRESSION. Do NOT merge, do NOT tag. |
+| Open blocking Tiger on a release task (Step 2 premortem gate) | RELEASE HALTED — OPEN BLOCKING RISK. Complete the mitigation task, or user overrides with rationale. |
 | `NACL_EMERGENCY=1` + companion env vars set | Emergency mode: every Strict-Only gate refusal prints a banner, the run advances, the terminal Status: carries `(emergency-bypass)` suffix (NEVER VERIFIED), event recorded in `.tl/emergencies/`. See `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/emergency-mode.md`. |
 | All Strict-Only gates pass AND all UCs PASS | Proceed normally; RELEASE COMPLETE headline |
 

@@ -1404,6 +1404,7 @@ Tasks: {N} UC tasks + {M} TECH tasks
   API Contracts: {N} (one per UC)
 Execution Waves: {K} waves
 Dependencies: Mapped in graph (Task DEPENDS_ON Task)
+Premortems: {N} run ({G} go / {C} cond / {X} no-go)
 
 Wave 0: TECH-001, TECH-002, TECH-003
 Wave 1: UC001-BE, UC002-BE

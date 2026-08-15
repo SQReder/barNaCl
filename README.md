@@ -154,7 +154,7 @@ NaCl/
   .claude/agents/       Claude cognitive profiles
   nacl-ba-*/            14 BA root skills
   nacl-sa-*/            10 SA root skills
-  nacl-tl-*/            26 TL root skills
+  nacl-tl-*/            27 TL root skills
   nacl-migrate-*/       3 deterministic migration skills
   nacl-core/            shared graph and language helpers
   nacl-render/          Markdown and Mermaid rendering

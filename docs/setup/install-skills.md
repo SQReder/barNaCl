@@ -159,7 +159,7 @@ Start Claude Code in a project and run:
 ## Codex
 
 Codex normally uses the full NaCl plugin. The plugin packages the application
-surface, ten public skills, sixty internal skills, and twenty-five bounded MCP
+surface, ten public skills, sixty-one internal skills, and twenty-five bounded MCP
 tools together. Installation, update, disablement, and removal happen in the
 Codex **Plugins** UI; the ordinary user does not need a source checkout, a
 terminal, a local marketplace folder, or a machine-specific package path.

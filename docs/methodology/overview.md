@@ -39,7 +39,7 @@ NaCl organizes work into three sequential layers. Each layer has its own skills,
 The language split is intentional. Analysis documents are read by business stakeholders who work in Russian. Code, task files, commit messages, and PR descriptions are read by developers who work in English. Each skill's prompt is written in the output language, so Claude naturally produces artifacts in the correct language.
 
 ```
-BA Layer (14 skills)          SA Layer (10 skills)          TL Layer (26 skills)
+BA Layer (14 skills)          SA Layer (10 skills)          TL Layer (27 skills)
 ---------------------         ---------------------         ---------------------
 Stakeholders, processes,      Modules, domain model,        Tasks, waves,
 entities, roles, glossary,    use cases, forms, roles,      TDD code, review,
