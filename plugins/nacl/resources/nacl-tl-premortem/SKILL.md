@@ -280,11 +280,21 @@ CREATE (pm:Premortem {id:$pmId})
 SET pm.verdict=$verdict, pm.date=date(), pm.target=$target,
     pm.created_by='nacl-tl-premortem'
 WITH pm
-UNWIND $targetIds AS tid
-  OPTIONAL MATCH (t:Task {id:tid}) FOREACH (_ IN CASE WHEN t IS NULL THEN [] ELSE [1] END | MERGE (pm)-[:ASSESSES]->(t))
-  WITH pm, tid
-  OPTIONAL MATCH (uc:UseCase {id:tid}) FOREACH (_ IN CASE WHEN uc IS NULL THEN [] ELSE [1] END | MERGE (pm)-[:ASSESSES]->(uc))
-WITH DISTINCT pm
+// The ASSESSES links live in a subquery so an empty $targetIds cannot zero the
+// row stream. UNWIND over [] yields no rows, and every clause after it in the
+// same pipeline — including the risk creation — would then never run: the
+// pre-mortem node would be written with none of the risks that justify it.
+// `RETURN count(*)` aggregates, so the subquery always hands exactly one row
+// back regardless of how many targets there were.
+CALL {
+  WITH pm
+  UNWIND $targetIds AS tid
+    OPTIONAL MATCH (t:Task {id:tid}) FOREACH (_ IN CASE WHEN t IS NULL THEN [] ELSE [1] END | MERGE (pm)-[:ASSESSES]->(t))
+    WITH pm, tid
+    OPTIONAL MATCH (uc:UseCase {id:tid}) FOREACH (_ IN CASE WHEN uc IS NULL THEN [] ELSE [1] END | MERGE (pm)-[:ASSESSES]->(uc))
+  RETURN count(*) AS assessed
+}
+WITH pm
 UNWIND $risks AS rk
   CREATE (r:Risk {id:rk.id})
   SET r.status='open',
@@ -293,6 +303,11 @@ UNWIND $risks AS rk
       r.detection=rk.detection, r.mitigation=rk.mitigation
   MERGE (pm)-[:FOUND]->(r)
 ```
+
+`$targetIds` is empty whenever the target is not a task or UC — a release plan,
+a migration, an architecture decision — which is exactly when a pre-mortem is
+most worth recording. An empty `$risks` needs no such guard — nothing follows
+it in the pipeline, so a clean GO simply writes the `Premortem` node alone.
 
 - For each risk, link `(r)-[:THREATENS]->(Task|DomainEntity|APIEndpoint)` to
   the concrete graph nodes named in its mechanism.
