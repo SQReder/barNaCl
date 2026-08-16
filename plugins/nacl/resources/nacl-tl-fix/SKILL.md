@@ -987,6 +987,27 @@ fix-plan artifact as the plan under assessment and the affected UC/Task ids as
 targets. When the Agent tool is unavailable (Codex runtime), run the premortem
 skill inline before Phase B.
 
+**Availability — HALT, never improvise.** `/nacl-tl-premortem` is a hard
+dependency of this gate. Before invoking, confirm the skill resolves: it
+appears in the session's available skills, or its `SKILL.md` is readable
+(`~/.claude/skills/nacl-tl-premortem/SKILL.md` for a symlinked install,
+`nacl-tl-premortem/SKILL.md` in the NaCl checkout). If it does not resolve:
+
+- HALT with header `FIX HALTED — PREMORTEM UNAVAILABLE`, naming the remedy
+  (`scripts/install-claude-code-skills.sh` re-links user-level skills); or
+- if the user explicitly authorizes proceeding, execute the premortem inline
+  **from the skill file text**, following it verbatim — including
+  `## Graph writes`: id allocation, the `:Premortem` node, and every `:Risk`
+  node. Record which path was taken in the Step 8 report line.
+
+Never reconstruct the premortem from memory. An improvised prompt returns a
+plausible, even useful report — with no `PM-###`, no graph nodes, and nothing
+to put in the report line — so the gate looks like it ran while leaving no
+trace. That is the observed failure mode, not a hypothetical: on 2026-08-16 an
+improvised gate produced correct, expensive findings that changed the fix, and
+none of it survived the session — no `PM-###`, no `:Risk` nodes, no report
+line, recoverable only from the transcript.
+
 **Verdict handling (plan-rework semantics):**
 - `go` — proceed to Phase B unchanged.
 - `go_conditional` — merge every blocking-Tiger mitigation into the Phase B
@@ -1000,9 +1021,20 @@ skill inline before Phase B.
   override (`Risk.status='accepted'` + rationale, recorded by the premortem
   skill).
 
-**Report.** Step 8's report gains one line:
-`Premortem: PM-### — <verdict> (T tigers / P paper / E elephants)` or
-`Premortem: skipped (L0/L1)`.
+**Report — mandatory field.** Step 8's report carries exactly one `Premortem:`
+line, on the same footing as `Status:`: it is part of the output contract, not
+a decoration. Permitted values:
+
+- `PM-### — <verdict> (T tigers / P paper / E elephants)` — gate ran via the
+  skill;
+- `PM-### — <verdict> (T/P/E) — run inline (skill unavailable)` — gate ran
+  from the skill file text under the availability clause above;
+- `skipped (L0/L1)` — gate did not apply.
+
+A report without this line is incomplete and Step 8 is not done. There is no
+value meaning "the gate ran but produced no id": if no `PM-###` was allocated,
+the graph writes did not happen, which means the skill was not followed — go
+back to the availability clause.
 
 ## Phase B — EXECUTE (Steps 6–8, this skill / sonnet)
 
@@ -1268,6 +1300,7 @@ Header by status:
 | `REGRESSION` (rules 3, 4) | `FIX INCOMPLETE` (the fix did not pass its own regression test, or introduced new failures) |
 | `BLOCKED` (Step 6.SF rule 5 — spec-first prerequisite missing) | `FIX HALTED — SPEC-FIRST PREREQUISITE MISSING` (no spec-update commit precedes the first code-fix commit; no signed exception against `spec-first-prerequisite` exists) |
 | `BLOCKED` (Step 6.SF rule 6 — graph-delta-unobservable) | `FIX HALTED — SPEC-FIRST GRAPH DELTA UNOBSERVABLE` (no per-commit export and no changelog/status.json fallback signal; cannot verify spec-first ordering) |
+| HALT (Phase A.5 — `/nacl-tl-premortem` does not resolve, user did not authorize the inline path) | `FIX HALTED — PREMORTEM UNAVAILABLE` (the gate cannot be improvised; re-link skills and re-run) |
 | Step 6.SF rule 4 (bypassed by signed exception) | `FIX APPLIED — UNVERIFIED (spec-first-bypassed-by-signed-exception)` — Step 7 status applies as usual; the spec-first bypass is recorded but does not promote the headline above `FIX APPLIED — UNVERIFIED`. |
 
 #### Template — present in user's language
@@ -1283,7 +1316,7 @@ Root cause: [what caused it]
 Level: L0/L1/L2/L3
 Status: <PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION>
 Fix-decision: DEC-NNN[, DEC-NNN ...] | none      ← Decision(s) authored in Step 5 (none for L0/L1); mirrors the commit trailer
-Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) | skipped (L0/L1)
+Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) [— run inline (skill unavailable)] | skipped (L0/L1)   ← MANDATORY, same footing as Status:
 
 Docs updated:
   [file list or "— (L0/L1, docs are current)"]

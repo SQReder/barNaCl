@@ -1002,7 +1002,21 @@ matching ANY risk criterion:
 4. task upgrades a dependency.
 
 For each selected task invoke `/nacl:tl-premortem <TASK-ID>` (strategist
-sub-agent). Verdict handling:
+sub-agent).
+
+**Availability — HALT, never improvise.** Before the first invocation, confirm
+the skill resolves (listed in the session's skills, or its `SKILL.md` is
+readable). If it does not: HALT the pass, report
+`Premortems: HALTED — /nacl:tl-premortem unavailable (run
+scripts/install-claude-code-skills.sh)`, and either let the user re-run after
+re-linking or — on explicit authorization — execute the premortem inline
+**from the skill file text**, following it verbatim including `## Graph writes`
+(id allocation, `:Premortem` and `:Risk` nodes). Never reconstruct the
+premortem from memory: an improvised prompt yields a plausible report with no
+`PM-###` and no graph nodes, so the pass leaves no trace while appearing to
+have run.
+
+Verdict handling:
 
 - `go` — nothing changes.
 - `go_conditional` — mitigations are materialized: pre-flight checks become
@@ -1016,7 +1030,13 @@ sub-agent). Verdict handling:
   override.
 
 Tasks matching no criterion skip the pass — do not premortem trivial work.
-Report the pass in the Output Summary: `Premortems: N run (G go / C cond / X no-go)`.
+
+Report the pass in the Output Summary — this line is a mandatory field, not a
+decoration: `Premortems: N run (G go / C cond / X no-go)`, or
+`Premortems: none (no task matched a risk criterion)`, or the HALTED form
+above. Every run that produced a verdict carries its `PM-###`; a pass that
+reports verdicts without ids did not write to the graph and did not follow the
+skill.
 
 ---
 
@@ -1404,7 +1424,7 @@ Tasks: {N} UC tasks + {M} TECH tasks
   API Contracts: {N} (one per UC)
 Execution Waves: {K} waves
 Dependencies: Mapped in graph (Task DEPENDS_ON Task)
-Premortems: {N} run ({G} go / {C} cond / {X} no-go)
+Premortems: {N} run ({G} go / {C} cond / {X} no-go) — {PM-###, ...} | none (no risky task) | HALTED — skill unavailable   ← MANDATORY field
 
 Wave 0: TECH-001, TECH-002, TECH-003
 Wave 1: UC001-BE, UC002-BE

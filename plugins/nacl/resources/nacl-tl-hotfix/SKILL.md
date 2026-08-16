@@ -135,6 +135,19 @@ Invoke `/nacl-tl-premortem` with the hotfix description and affected ids;
 compact mode: blast radius + Tigers only (skip full Paper-Tiger/Elephant
 enumeration), 3–5 scenarios minimum, verdict required.
 
+**Availability — HALT, never improvise.** Confirm `/nacl-tl-premortem`
+resolves (listed in the session's skills, or its `SKILL.md` is readable). If
+it does not: STOP with `HOTFIX HALTED — PREMORTEM UNAVAILABLE`, naming the
+remedy (`scripts/install-claude-code-skills.sh`). On explicit user
+authorization, execute the premortem inline **from the skill file text**,
+verbatim, including `## Graph writes` (id allocation, `:Premortem` and
+`:Risk` nodes). Never reconstruct it from memory — an improvised prompt
+returns a plausible report with no `PM-###` and no graph nodes, so the only
+mandatory gate on the path to main leaves no trace while appearing to have
+run. On this path the stakes are highest: the hotfix goes to main.
+
+Verdict handling:
+
 - `go` — continue to Step 2.
 - `go_conditional` — apply blocking-Tiger mitigations within this hotfix
   (guard, feature flag, trap test) before Step 2; hotfix-urgency risks stay
@@ -143,6 +156,11 @@ enumeration), 3–5 scenarios minimum, verdict required.
   route back to `/nacl-tl-fix` for a proper fix (no automatic retry here —
   emergency path defers to the full pipeline). User may override with
   rationale (`Risk.status='accepted'`).
+
+**Report — mandatory field.** The Step 9 report carries
+`Premortem: PM-### — <verdict> (T tigers)` — this hotfix path has no
+`skipped` value, because the gate always runs. A report without a `PM-###`
+means no graph write happened and the skill was not followed.
 
 This step is exempt from `--yes` (it is a safety prompt, not a convenience
 prompt) only when the verdict is `no_go`; `go`/`go_conditional` do not prompt.
@@ -684,6 +702,7 @@ Git:
   PR: #{number} (auto-merge: {enabled | DISABLED — non-PASS override})
   Commit: {hash}
   Target: {main_branch}
+  Premortem: PM-### — {verdict} ({T} tigers)   ← MANDATORY; the gate always runs
 
 Validation:
   Baseline (main) failures: {N}

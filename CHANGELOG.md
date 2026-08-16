@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`nacl-tl-premortem`** — technical pre-mortem skill: graph-traversal blast radius, Tiger/Paper-Tiger/Elephant risk register stored as `Premortem`/`Risk` nodes, verdict as plan rework (GO / GO-with-conditions / NO-GO). Gates wired into `nacl-tl-fix` (Phase A.5, L2/L3), `nacl-tl-plan` (risky-task pass), `nacl-tl-hotfix` (compact, always), and a `nacl-tl-release` pre-merge check on open blocking Risks.
 - **`Risk` / `Premortem` node types** in `graph-infra/schema/tl-schema.cypher` (TL layer 3 → 5 node types).
 
+### Fixed
+- **Pre-mortem gates no longer degrade silently.** `nacl-tl-fix` (Phase A.5), `nacl-tl-plan` (risky-task pass), and `nacl-tl-hotfix` (Step 1.5) now state an explicit availability clause: when `/nacl-tl-premortem` does not resolve, HALT (`FIX HALTED — PREMORTEM UNAVAILABLE` / `HOTFIX HALTED — PREMORTEM UNAVAILABLE` / `Premortems: HALTED`) or, on explicit user authorization, run it inline from the skill file text including `## Graph writes` — reconstructing the gate from memory is forbidden. Previously an unresolvable skill produced an improvised prompt whose plausible report carried no `PM-###` and wrote no graph nodes, so the gate left no trace while appearing to have run.
+- **The `Premortem:` report line is now an output-contract field** in all three skills, on the same footing as `Status:` — a report without it is incomplete, and a verdict without a `PM-###` proves the graph writes did not happen.
+
 ## [2.24.0] — 2026-07-14
 
 **NaCl now works as a native Claude Code Desktop citizen.** Until this release the graph
