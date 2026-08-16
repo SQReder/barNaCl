@@ -104,6 +104,7 @@ flag, and is loudly recorded in `release-status.json` +
 | Base branch | `git.main_branch` > fallback `"main"` |
 | Merge method | `git.merge_method` > fallback `"squash"` |
 | Production URL | `deploy.production.url` > no default |
+| Production deploy topology | `deploy.production.deploys_from` > fallback `"merge"` (`merge` \| `tag`) |
 | Health endpoint | `deploy.production.health_endpoint` > fallback `"/api/health"` |
 | CI timeout | `deploy.production.ci_timeout` > fallback `600` (seconds) |
 | CI platform | `deploy.ci_platform` > detect from `.github/workflows/` |
@@ -130,13 +131,19 @@ Persists release progress for resumption:
   "health": { "status": "pending" },
   "version": { "status": "pending", "bump": null, "value": null },
   "tag": { "status": "pending" },
-  "graph": { "status": "pending" },
+  "production": { "status": "pending" },
+  "graph": { "status": "pending", "baseline": null },
   "release": { "status": "pending" },
   "yougile": { "status": "pending" }
 }
 ```
 
 **Always update after each step completes.** This enables resumption.
+
+`graph.baseline` is written once, at Step 0, from a live graph read; every
+later step reads it and none rewrite it. `production` records the Step 6.5
+outcome and stays `"pending"` in `deploys_from: merge` topology, where Step 3b
+owns production verification instead.
 
 ---
 
@@ -164,14 +171,45 @@ are the canonical episodes these gates exist to prevent.
 | # | Condition | Refusal headline | Workflow detail |
 |---|---|---|---|
 | 1 | Upstream `tl-sync` verdict is `UNVERIFIED` (per W2) — wire-evidence missing for any UC with `actor != SYSTEM` | `RELEASE HALTED — UNVERIFIED (upstream-sync-unverified)` | `upstream-sync-unverified` |
-| 2 | `tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED` | `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)` | `upstream-qa-unverified` |
-| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** A `_summary.json` captured pre-release (live node count, label histogram, rel-type histogram) is compared to the current live state via direct Cypher query. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
+| 2 | `tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **Type-aware** — see below: a fix-only release proves verification through the fix pipeline's own artifacts, not through a QA aggregate it never produces. | `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)` | `upstream-qa-unverified` |
+| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** The Step 0 live capture (node count, label histogram, rel-type histogram) held in `release-status.json` as `graph.baseline` is compared to the current live state via direct Cypher query at Step 7. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
 | 4 | `/nacl:sa-validate full` reports `Status: FAIL` with at least one finding at `severity: CRITICAL` | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
-| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
+| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. **Evaluated where the evidence can exist:** at Step 5 in `deploys_from: merge` topology, at Step 6.5 (after the tag is pushed) in `deploys_from: tag` — where production runs only from a `v*` tag, no golden path can execute against this release before Step 6, and demanding it earlier makes the gate unsatisfiable rather than strict. | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid (unexpired, well-formed) exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci` matching what is actually skipped. | `RELEASE HALTED — UNVERIFIED (skipped-pr-without-prototype-exception)` or `(skipped-ci-without-prototype-exception)` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
 | 7 | **Stale downstream of an unreviewed change.** `/nacl:sa-validate full` reports an `L8` finding — at least one node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents were never re-synced; typically Tasks whose source UC moved but were never re-planned). This is distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 is specifically "a recorded change has un-propagated dependents." Clear by running `/nacl:tl-plan` (regenerates stale tasks) or re-reviewing the flagged nodes. | `RELEASE HALTED — UNVERIFIED (stale-downstream)` | `stale-downstream` |
 
 > Conditions #4 and #7 both surface through `/nacl:sa-validate full`: #4 is the generic "any CRITICAL" gate, #7 names the staleness CRITICAL (L8) specifically so the refusal headline tells the operator *what* to do (run `tl-plan`) rather than just "validation failed." If L8 fires, prefer the `stale-downstream` headline.
+
+### Condition #2 is type-aware (fix PRs prove verification differently)
+
+A `tl-qa` aggregate is produced by the feature pipeline
+(`/nacl:tl-plan` → dev → `/nacl:tl-qa`). The bug-fix pipeline never produces
+one: `nacl-tl-fix` creates no Task node and runs no QA staging, so a fix-only
+release has no aggregate to read. Reading its absence as `UNVERIFIED` halts a
+correct release for missing an artifact its own pipeline is not supposed to
+create — the same mistake the pre-merge gate already avoids for Task nodes
+(Step 2, 1a/1b).
+
+Classify the release candidates by the same rule the pre-merge gate uses
+(`fix:` prefix or a `Fix-level:` trailer → FIX PR; otherwise FEATURE PR), then:
+
+- **Any FEATURE PR in the release** → the QA aggregate is required for its
+  UC(s), unchanged. Missing or `UNVERIFIED` → `upstream-qa-unverified`.
+- **Fix-only release (every candidate is a FIX PR)** → condition #2 is
+  satisfied by the fix pipeline's own proof, per level:
+  - `L2` / `L3-spec-gap` — every `Fix-decision: DEC-NNN` names a `Decision`
+    node with `status='accepted'` (already verified by the Step 2 pre-merge
+    gate), **and** each affected Task carries
+    `verification_evidence = 'test-GREEN:<path>'` (the regression test
+    `nacl-tl-fix` requires before it declares `VERIFIED`).
+  - `L0` / `L1` — the `Fix-level:` trailer plus the regression evidence; these
+    levels author no Decision by design.
+  - Neither present → `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)`,
+    with the detail naming what is missing (Decision, regression evidence, or
+    both). The gate is not waived for fix releases; it reads a different proof.
+- Condition #5 (`PROD_GOLDEN_PATH`) is unaffected by this branch: where the W3
+  matrix marks the stage mandatory for a UC, a fix touching that UC still needs
+  it.
 
 ### HEALTH_ONLY vs PROD_GOLDEN_PATH
 
@@ -339,7 +377,7 @@ the gates, and does NOT extend over multiple invocations.
 
 ---
 
-## Workflow: 9 Steps
+## Workflow: 9 Steps (+ Step 6.5 in `deploys_from: tag` topology)
 
 ### Step 0: PRE-CHECK
 
@@ -371,10 +409,27 @@ the gates, and does NOT extend over multiple invocations.
      merged --base {main_branch}` since `git describe --tags --abbrev=0`).
    - After the gate, jump to Step 3 (verify production deployment).
 
-3. Check for existing `.tl/release-status.json`:
+3. **Capture the graph baseline (live).** Query the current node count, label
+   histogram, and rel-type histogram directly from the project's Neo4j via
+   `mcp__neo4j__read-cypher` — never from a `.cypher` export or a
+   `_summary.json`, which are stale by construction — and write it to
+   `.tl/release-status.json` as `graph.baseline`:
+
+   ```json
+   "graph": { "baseline": { "nodes": 1083, "labels": {…}, "rels": {…} } }
+   ```
+
+   This is the reading Step 7 diffs against, and it is captured **in this run**:
+   the gate asks "did anything write to the graph while the release was in
+   flight", so a baseline from an earlier release would answer a different
+   question. In RESUME MODE keep the baseline the interrupted run wrote; if the
+   state file has none, re-capture here and note it in the report — a run whose
+   baseline predates its own start cannot prove freshness.
+
+4. Check for existing `.tl/release-status.json`:
    - If exists → **RESUME MODE** (skip to incomplete step)
 
-4. Ensure we're on the base branch or can switch to it:
+5. Ensure we're on the base branch or can switch to it:
    ```bash
    git fetch origin {main_branch}
    ```
@@ -403,7 +458,7 @@ gh pr view 42 --json number,title,headRefName,mergeable,reviews,statusCheckRollu
 gh pr view 45 --json number,title,headRefName,mergeable,reviews,statusCheckRollup
 ```
 
-**If no PRs found:** skip Steps 1-3, proceed to Step 4 (tag-only mode — code was merged manually or via direct strategy).
+**If no PRs found:** skip Steps 1-3, proceed to Step 4 (tag-only mode — code was merged manually or via direct strategy). Step 6.5 still runs in `tag` topology: a tag-only release still deploys, and an unverified deploy is not a release.
 
 Write initial `.tl/release-status.json` with discovered PRs.
 
@@ -563,9 +618,25 @@ git pull origin {main_branch}
 
 ---
 
-### Step 3: VERIFY PRODUCTION DEPLOYMENT
+### Step 3: VERIFY POST-MERGE CI (and production, in `merge` topology)
 
-After merge to main, the CI/CD pipeline triggers (per `deploy.production.trigger`).
+**Deploy topology decides what this step can prove.** Read
+`deploy.production.deploys_from` (fallback `"merge"`):
+
+- **`merge`** — production deploys when main moves. The deployment exists by the
+  time this step runs, so 3a and 3b both run here, exactly as before.
+- **`tag`** — production deploys only from a pushed `v*` tag, which Step 6 has
+  not created yet. Nothing is deployed at this point: a health probe here
+  either hits the *previous* release (green, and meaningless) or nothing at
+  all. Run **3a only**, then continue to Step 4. The health probe and the
+  `PROD_GOLDEN_PATH` gate move to **Step 6.5**, after the tag is pushed.
+
+The field is explicit on purpose. Do NOT infer the topology from the free-text
+`deploy.production.trigger` string: it describes intent, drifts from reality,
+and a wrong guess here is exactly the gate this step exists to enforce. When
+the field is absent, `merge` is assumed (the historical behaviour); if that
+contradicts what the project's workflows actually do, fix `config.yaml` rather
+than working around it.
 
 **3a. Wait for CI:**
 
@@ -596,7 +667,13 @@ up where it left off via .tl/release-status.json.
 ```
 Do NOT proceed to tagging.
 
-**3b. Health check (if `deploy.production.url` configured):**
+**3b. Health check (`deploys_from: merge` only; if `deploy.production.url`
+configured):**
+
+In `tag` topology skip 3b entirely and record
+`"health": {"status": "deferred_to_tag", "step": "6.5"}` in
+`release-status.json` — a skipped probe here is not a passed probe, and Step 9
+must not report production as verified until 6.5 runs.
 
 The health probe is delegated (propagation wait, retry count, and interval are documented
 in-script; pinned by `scripts/health-check.test.sh`):
@@ -711,6 +788,59 @@ git push origin v1.3.0
 
 ---
 
+### Step 6.5: VERIFY PRODUCTION DEPLOYMENT (`deploys_from: tag` only)
+
+Skip this step entirely in `merge` topology — Step 3b already proved it.
+
+In `tag` topology the pushed tag is what triggers the production deploy, so
+this is the first moment production verification is even possible. The order is
+**deploy → verify → mark**: nothing downstream (Step 7 IntakeItem stamping,
+Step 8 GitHub release, Step 9 `VERIFIED`) may run until this step passes.
+
+1. **Wait for the tag-triggered deploy.** Watch the run the tag started:
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/nacl-core/scripts/wait-for-ci.sh watch --branch "v{version}" --since "$tag_iso" \
+     --timeout "${ci_timeout:-600}"
+   ```
+   A tag-triggered run carries the tag name as its `head_branch`, so the
+   helper's `--branch` selects it; the helper has no tag-specific flag. Its
+   `CI_FAILED` line ends with "tag must NOT be pushed" — that parenthetical is
+   written for Step 3a and does not apply here: the tag already exists, and the
+   disposition below governs instead.
+   `CI_FAILED` → the deploy never landed: HALT with
+   `RELEASE HALTED — UNVERIFIED (production deploy failed)` and follow the
+   failed-verification disposition below.
+
+2. **Health probe**, identical to Step 3b:
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/nacl-core/scripts/health-check.sh --url "{production_url}{health_endpoint}"
+   ```
+   Still `HEALTH_ONLY` evidence — never product-readiness on its own.
+
+3. **`PROD_GOLDEN_PATH` gate (condition #5)** is evaluated **here**, not at
+   Step 5, for this topology: in `tag` topology the golden path cannot run
+   against the new release before the tag exists, so demanding the evidence
+   earlier makes the gate unsatisfiable — the defect this step fixes. Every UC
+   whose W3 matrix marks `PROD_GOLDEN_PATH` mandatory must carry
+   `qa-stage:prod-golden-path:VERIFIED` against **this** version before the
+   release is `VERIFIED`. Missing or `NOT_RUN` → `RELEASE HALTED — UNVERIFIED
+   (missing-prod-golden-path)`.
+
+**Failed verification after the tag is pushed — the disposition is fixed:**
+
+- **Never delete or move a published tag.** It is immutable by contract; other
+  systems, images, and changelogs already reference it.
+- Mark the release `FAILED` in `release-status.json` (`"production": {"status":
+  "failed", "version": "v1.3.0", "reason": "<gate>"}`) and report
+  `Status: FAILED` with the failing gate. Do NOT stamp IntakeItems, do NOT
+  create the GitHub release, do NOT report `VERIFIED`.
+- Recovery is forward-only: roll production back through the deploy pipeline's
+  own mechanism (the previous release's immutable artifact), fix the defect,
+  and ship a **new version**. A re-run of `/nacl:tl-release` resumes into a new
+  tag, never a re-push of the failed one.
+
+---
+
 ### Step 7: MARK DELIVERED INTAKEITEMS WITH RELEASE VERSION
 
 After the git tag is pushed, stamp `IntakeItem` nodes with the release version.
@@ -790,8 +920,8 @@ the stamping query, capture the **live** node count, label
 histogram, and rel-type histogram via direct Cypher (NOT from any
 cached `.cypher` export, NOT from any `_summary.json` written
 earlier in the run — those baselines are stale by construction).
-Compare against the release-status.json `graph.baseline` field
-captured at Step 0 (also live). Any delta on:
+Compare against the `graph.baseline` field this run wrote to
+`release-status.json` at Step 0 (also live). Any delta on:
 
 - total node count
 - any label-count entry
@@ -815,10 +945,14 @@ On success, update `release-status.json`:
 }
 ```
 
-The `baseline` block is REQUIRED — it is the live capture that the
-NEXT release will diff against. A release that fails to write
-`graph.baseline` is in a corrupt state and the next release will
-refuse with `Status: BLOCKED (graph-baseline-missing)`.
+The `baseline` block is the Step 0 capture, carried through the run
+unchanged — Step 7 records the post-stamp `status` / `version` /
+`updated` fields beside it as an audit record, and must not
+overwrite it. A run that reaches Step 7 with no `graph.baseline`
+cannot prove the graph stayed fresh and refuses with
+`Status: BLOCKED (graph-baseline-missing)`; the remedy is to re-run
+from Step 0, which captures it. The next release captures its own
+baseline at its own Step 0 and never reads this one.
 
 → **Output:** count of IntakeItem nodes stamped with the release version
 
@@ -914,6 +1048,8 @@ On start, if `.tl/release-status.json` exists:
 | CI fails after merge | Stop before tagging, report. User fixes via follow-up PR or `/nacl:tl-hotfix`. |
 | No CI configured | `RELEASE HALTED — UNVERIFIED (skipped-ci-without-prototype-exception)` unless covered by signed exception. |
 | No production URL configured | `RELEASE HALTED — UNVERIFIED (no-production-url-without-exception)` unless covered by signed exception with `affected_gates: [missing-prod-golden-path]`. The Step 3b "skip and warn" path was removed in W4-blocking-release (project-beta health-only episode prevention). |
+| `deploys_from: tag` and the tag-triggered deploy fails at Step 6.5 | `RELEASE HALTED — UNVERIFIED (production deploy failed)` — the tag stays published; mark the release FAILED and ship a new version. Never re-push or delete the tag. |
+| `deploys_from: tag` and Step 3b was reached anyway | Configuration or skill error: a health probe before the tag exists measures the previous release. Skip to Step 4 and verify at Step 6.5. |
 | No changes since last tag | Report "nothing to release" |
 | Single PR release | Same flow, one PR in list |
 | `--dry-run` flag | Show merge plan + version bump, no action |

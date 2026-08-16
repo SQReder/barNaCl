@@ -108,8 +108,8 @@
     },
     {
       "workflow": "nacl-tl-release",
-      "packagedSha256": "4de77f54a3b288576c75940d534469d0185e6645252a4b380ee7e9287906fca6",
-      "codexRootSha256": "0312b7118a474f4570c6fd45566eebd9fdf0dd529a64178fabfadea4d4ec829e",
+      "packagedSha256": "75969eac199952e8ca9a93e8874269c80a287f1338aa6d97e93a2c5d294a2a26",
+      "codexRootSha256": "47fff1550ac91501ef40c660e01f55c729d1a8e1414195b29f422eb0fdbae1f2",
       "reason": "Normalizes SA validation failure handling to the exact closed FAILED status."
     },
     {

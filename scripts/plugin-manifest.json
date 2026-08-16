@@ -81,14 +81,14 @@
     "R4_graph_doctor_path": 16,
     "R5_home_skills_leftover_warnings": 1,
     "R6_relative_lib_links": 5,
-    "R7_bare_lib_token_md": 237,
+    "R7_bare_lib_token_md": 239,
     "R7_lib_dirs_templates_refs_md": 72,
     "Rgoal_sections": 10,
     "Rgoal_standalone_refs": 0,
     "R8_install_sidecar_sh": 1,
     "R8_install_sidecar_ps1": 0,
     "R8_vps_provision_warnings": 1,
-    "R10_slash_invocations": 1472,
+    "R10_slash_invocations": 1475,
     "R10_subagent_type": 1
   }
 }

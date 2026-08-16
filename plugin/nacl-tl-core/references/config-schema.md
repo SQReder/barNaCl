@@ -284,6 +284,35 @@ build:
 - `migrate_cmd` — migration command. When absent, the migrate stage
   records `SKIPPED` (not BLOCKED) and the gate proceeds.
 
+## `deploy.production.deploys_from: merge | tag`
+
+**Introduced in:** release topology fix (tag-triggered production deploys).
+
+### Specification
+
+```yaml
+deploy:
+  production:
+    url: "https://app.example.com"
+    deploys_from: tag       # or: merge
+```
+
+- **Type:** string enum.
+- **Allowed values:** `merge` (production deploys when the main branch moves),
+  `tag` (production deploys only from a pushed `v*` tag).
+- **Default (when field absent):** `merge` — the historical assumption, so
+  existing projects are unaffected.
+- **Where read:** `nacl-tl-release` Step 3 and Step 6.5. In `merge` topology
+  the health probe and the `PROD_GOLDEN_PATH` gate run at Step 3b/Step 5, as
+  before. In `tag` topology the deployment does not exist until Step 6 pushes
+  the tag, so Step 3 waits for CI on main only and verification moves to Step
+  6.5 — the order becomes deploy → verify → mark.
+- **Not inferred.** The skill must not derive the topology from the free-text
+  `deploy.production.trigger` description: that field records intent, drifts
+  from the workflows, and a wrong guess produces either a vacuous health probe
+  (checking the previous release) or an unsatisfiable `missing-prod-golden-path`
+  gate.
+
 ## `deploy.smoke.endpoints: [<path>, ...]`
 
 **Introduced in:** W9-ci-clean-checkout.

@@ -62,10 +62,10 @@ gates exist to prevent.
 | # | Condition | Closed `Status:` | Workflow detail |
 |---|---|---|---|
 | 1 | Upstream `nacl-tl-sync` verdict is `UNVERIFIED` (per W2) — wire-evidence missing for any UC with `actor != SYSTEM` | `BLOCKED` | `upstream-sync-unverified` |
-| 2 | `nacl-tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED` | `BLOCKED` | `upstream-qa-unverified` |
-| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a LIVE capture; NEVER from a stale `.cypher` export.** A pre-release live capture (node count, label histogram, rel-type histogram) is compared to the current live state via direct Cypher query. Any delta = STALE. | `BLOCKED` | `graph-stale` |
+| 2 | `nacl-tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **Type-aware**: a fix-only release proves verification through the fix pipeline's artifacts instead (see below). | `BLOCKED` | `upstream-qa-unverified` |
+| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a LIVE capture; NEVER from a stale `.cypher` export.** A live capture (node count, label histogram, rel-type histogram) taken at the start of THIS release run is compared to the current live state via direct Cypher query. Any delta = STALE. The baseline belongs to the run that reads it; a baseline written by an earlier release answers a different question. | `BLOCKED` | `graph-stale` |
 | 4 | `/nacl-sa-validate full` reports `Status: FAIL` with at least one finding at `severity: CRITICAL` | `BLOCKED` | `sa-validate-critical` |
-| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. | `BLOCKED` | `missing-prod-golden-path` |
+| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. Evaluated where the evidence can exist — see `Deploy topology` below. | `BLOCKED` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci`. | `BLOCKED` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
 | 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports an `L8` finding — ≥1 node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents, typically Tasks, were never re-synced). Distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 names "a recorded change with un-propagated dependents". Clear by running `/nacl-tl-plan` or re-reviewing the flagged nodes. | `BLOCKED` | `stale-downstream` |
 
@@ -87,6 +87,40 @@ real artifact returned. It lives in the QA aggregate as the
 gate (condition #5) fires when this evidence is missing or
 `NOT_RUN` on a UC where the W3 matrix marks `PROD_GOLDEN_PATH`
 mandatory, EVEN IF the `/health` probe returned 200.
+
+### Condition #2 is type-aware
+
+The QA aggregate is produced by the feature pipeline; the bug-fix pipeline
+never produces one. Classify the release candidates the way the pre-merge gate
+does (`fix:` prefix or a `Fix-level:` trailer → fix PR). A release containing
+any feature PR requires the aggregate, unchanged. A fix-only release proves
+verification instead by: every named `Fix-decision` resolving to a `Decision`
+with `status='accepted'` (`L2` / `L3-spec-gap`), or the `Fix-level` trailer
+alone (`L0` / `L1`), plus regression evidence
+(`verification_evidence = 'test-GREEN:<path>'`) on each affected task. Neither
+present → `BLOCKED` / `upstream-qa-unverified`. The gate is read differently,
+never waived.
+
+### Deploy topology
+
+Read `deploy.production.deploys_from` (`merge` | `tag`; default `merge` when
+absent). It decides WHEN production can be verified, and it is never inferred
+from the free-text `deploy.production.trigger` description.
+
+- `merge` — production deploys when the main branch moves. Health probe and
+  the condition-#5 `PROD_GOLDEN_PATH` check run after the merge, before the
+  tag, as before.
+- `tag` — production deploys only from a pushed `v*` tag. Before the tag
+  exists nothing new is deployed: a health probe there measures the previous
+  release, and demanding `PROD_GOLDEN_PATH` there makes condition #5
+  unsatisfiable. Wait for CI on main, tag, then verify: deploy → verify →
+  mark. Nothing downstream (release artifact, tracker updates, `VERIFIED`)
+  may run before that verification passes.
+
+A failed verification after the tag is published never rewrites history: the
+tag stays, the release is reported `FAILED` with the failing gate, and
+recovery is a new version. Deleting or re-pushing a published tag is
+prohibited.
 
 ### `project_kind: prototype` + Signed Exception (PR/CI carve-out)
 
