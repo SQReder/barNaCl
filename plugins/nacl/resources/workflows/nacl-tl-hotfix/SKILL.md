@@ -85,6 +85,40 @@ If adapting an existing commit, inspect the changed files and apply only the
 minimal production-safe change. If conflicts occur, stop and report the files
 and conflict details; do not auto-resolve ambiguous conflicts.
 
+### Step 3.5: Pre-Mortem Gate (compact, always)
+
+Every hotfix targets the production branch by definition, so this gate always
+runs — there is no skip condition. Invoke `nacl-tl-premortem` with the hotfix
+description and the affected ids, in compact mode: blast radius and Tigers
+only, at least three to five scenarios, verdict required.
+
+**Availability — halt, never improvise.** Confirm the skill resolves — it is
+listed among the available skills, or `../nacl-tl-premortem/SKILL.md` is
+readable. If it does not resolve, stop with `Status: BLOCKED` and workflow
+detail `PREMORTEM_SKILL_UNAVAILABLE`, naming the remedy (re-run the Codex skill
+installer). Never reconstruct the pre-mortem from memory: an improvised prompt
+returns a plausible report while skipping the blast radius, the mandatory
+agent-executor-error category, and the report contract — and on this path the
+change goes to the production branch.
+
+Verdict handling:
+
+- `go` — continue to Step 4.
+- `go_conditional` — apply the blocking-Tiger mitigations inside this hotfix
+  (guard, feature flag, trap test) before Step 4; name any hotfix-urgency risk
+  that stays open in the report.
+- `no_go` — a hotfix that fails its pre-mortem is not a hotfix: stop and route
+  the defect to the normal `nacl-tl-fix` workflow. No automatic retry on this
+  path. The user may override with a recorded rationale.
+
+**Persistence.** Graph persistence of the assessment is unavailable through the
+pilot gateway (`tl-premortem-gap`, `PREMORTEM_RESOURCE_UNAVAILABLE`), so the
+gate produces no `PM-###` id. Carry the verdict and Tiger count inline in the
+Step 8 report as a mandatory line —
+`Premortem: <verdict> (T tigers), persistence NOT_RUN` — with no `skipped`
+value, because the gate always runs. Never claim a `Premortem` or `Risk` node
+was written.
+
 ### Step 4: Apply Spec-First Fix
 
 Use the `nacl-tl-fix` discipline:
@@ -130,6 +164,8 @@ confirmed. If restoration conflicts, stop and report the conflict details.
 Return:
 
 - defect and impact;
+- `Premortem: <verdict> (T tigers), persistence NOT_RUN` — mandatory, the gate
+  always runs;
 - hotfix branch and files changed;
 - regression test evidence;
 - baseline versus post-change comparison;
@@ -155,6 +191,10 @@ Return:
 - Merge, deploy, label, or enable merge automation without explicit user
   confirmation.
 - Treat partial or missing verification as fully shippable.
+- Skip the Step 3.5 pre-mortem gate, reconstruct it from memory when
+  `nacl-tl-premortem` does not resolve, or omit its mandatory report line.
+- Claim a `Premortem` or `Risk` node was persisted; the pilot gateway has no
+  such resource type.
 
 ### Conditional Tools And Actions
 
@@ -168,7 +208,8 @@ Return:
 ### Blocked Or Unverified Reporting
 
 - Use `BLOCKED` when worktree protection, branch setup, permissions,
-  confirmation, or required tooling is unavailable.
+  confirmation, or required tooling is unavailable — including
+  `PREMORTEM_SKILL_UNAVAILABLE` at the Step 3.5 gate.
 - Use `NOT_RUN` for declined or intentionally skipped pull request, merge, or
   deployment actions.
 - Use `PARTIALLY_VERIFIED` when only some required hotfix checks ran.
@@ -183,6 +224,7 @@ Return:
 
 - Emergency branch flow with dirty-tree protection.
 - Spec-first repair before shipping.
+- Mandatory compact pre-mortem gate before the fix is applied.
 - Production-baseline comparison.
 - Pull request and merge gates.
 - Restoration and advisory reporting.

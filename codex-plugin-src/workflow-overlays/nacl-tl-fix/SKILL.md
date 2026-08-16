@@ -396,6 +396,43 @@ For L2/L3, update docs before production code. Use
 Present changed/created docs and the code-fix plan. Do not proceed to Step 6 for
 L2/L3 until the user explicitly confirms the behavior contract and docs change.
 
+### Step 5.5: PRE-MORTEM GATE (L2/L3 only)
+
+Runs after the Step 5 user confirmation and only for L2/L3. L0/L1 skip it and
+proceed straight to Step 6.
+
+Invoke `nacl-tl-premortem` with the fix plan as the plan under assessment and
+the affected UC/TECH ids as targets. Compact is acceptable here; the verdict is
+required.
+
+**Availability — halt, never improvise.** The pre-mortem is a hard dependency
+of this gate. Confirm the skill resolves — it is listed among the available
+skills, or `../nacl-tl-premortem/SKILL.md` is readable. If it does not resolve,
+stop with `Status: BLOCKED` and workflow detail
+`PREMORTEM_SKILL_UNAVAILABLE`, naming the remedy (re-run the Codex skill
+installer so `nacl-tl-premortem` is linked). Do not reconstruct the pre-mortem
+from memory: an improvised prompt returns a plausible report while skipping the
+blast radius, the mandatory agent-executor-error category, and the report
+contract, so the gate leaves no trace while appearing to have run.
+
+Verdict handling, as plan rework:
+
+- `go` — proceed to Step 6 unchanged.
+- `go_conditional` — merge every blocking-Tiger mitigation into the fix plan
+  before Step 6: pre-flight checks become Step 6 sub-steps, trap tests join the
+  regression-test request, and hotfix-urgency risks stay named in the report.
+  Then proceed.
+- `no_go` — return once to Step 4, redesign the correct-behavior definition
+  with the blocking Tigers as input, and re-run this gate. A second `no_go`
+  stops the workflow and asks the user to pick an approach or override with a
+  rationale.
+
+**Persistence.** Graph persistence of the assessment is unavailable through the
+pilot gateway (`tl-premortem-gap`, `PREMORTEM_RESOURCE_UNAVAILABLE`), so this
+gate produces no `PM-###` id. Carry the verdict and risk counts inline in the
+Step 8 report instead, with persistence marked `NOT_RUN`. Never claim a
+`Premortem` or `Risk` node was written.
+
 ### Step 6: APPLY FIX
 
 For L0, apply only the environment/config/migration repair and skip the code TDD
@@ -494,6 +531,7 @@ Root cause: ...
 Level: L0/L1/L2/L3
 Fix outcome: PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION
 Status: VERIFIED | FAILED | PARTIALLY_VERIFIED | BLOCKED | NOT_RUN | UNVERIFIED
+Premortem: <verdict> (T tigers / P paper / E elephants), persistence NOT_RUN | skipped (L0/L1)   # mandatory field
 
 Graph triage:
   Status: ...
@@ -561,6 +599,10 @@ automatically.
   blocked/unverified path honestly.
 - Invent fallback runners when `scripts.test` is missing or broken.
 - Widen the fix into unrelated refactoring or feature work.
+- Reconstruct the Step 5.5 pre-mortem from memory when `nacl-tl-premortem` does
+  not resolve, or omit the mandatory `Premortem:` report line.
+- Claim a `Premortem` or `Risk` node was persisted; the pilot gateway has no
+  such resource type.
 - Commit, push, deploy, or change branches without explicit user request or
   workflow confirmation.
 
@@ -577,7 +619,8 @@ automatically.
 ### Blocked Or Unverified Reporting
 
 - Use `BLOCKED` when context, permissions, confirmation, dependencies,
-  graph tooling, or configured commands are missing.
+  graph tooling, or configured commands are missing. — including
+  `PREMORTEM_SKILL_UNAVAILABLE` at the Step 5.5 gate.
 - Use `NOT_RUN` when a check is intentionally skipped, including dry-run
   mutation steps.
 - Use `PARTIALLY_VERIFIED` when the target fix has evidence but unrelated
@@ -596,6 +639,7 @@ automatically.
 - Graph-enhanced UC discovery before grep fallback.
 - L0/L1/L2/L3 fix classification.
 - Documentation synchronization before code for L2/L3.
+- Pre-mortem gate before implementation for L2/L3.
 - RED-first regression test discipline and baseline/postfix comparison.
 - Changelog evidence, impact check, and final status-aware report.
 

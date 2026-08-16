@@ -78,8 +78,8 @@
     },
     {
       "workflow": "nacl-tl-fix",
-      "packagedSha256": "7bacbca6e67d2194ad5ae283b4157b34e7ecaecc1032c5d3f0725473b783ae74",
-      "codexRootSha256": "ac95a0be29379b672bba73b48f6915d31bb0ddede35bcea26cbdd88f63470449",
+      "packagedSha256": "90e65de556532b986c5fab764d40d1a23a920d2135df2ca1f98b486487a4f05e",
+      "codexRootSha256": "877e3180b870cbb7bff1d930090568256429fbc994f84b995a1ec81193639631",
       "reason": "Uses an internal goal reference and replaces inline graph triage with an explicit capability gap."
     },
     {
@@ -102,8 +102,8 @@
     },
     {
       "workflow": "nacl-tl-plan",
-      "packagedSha256": "9f49075186563dd92e67478923861b2e11469346d1daa3d50a7e19be8aff395a",
-      "codexRootSha256": "ee2cddc8a59e91247e97b136f85c83ef2a6aee4203d8e9d59f8468c449a7f0a9",
+      "packagedSha256": "9902e7820a3af6b1c5280bc42f625977c3cbbd593dac3d360aa1c32d181121e7",
+      "codexRootSha256": "851620a257188718860cb9c8f8ffaa91c4a2fd66ac8f4ee81acb63dc75e0c115",
       "reason": "Replaces inline relationship discovery with an honest named-query capability gap."
     },
     {

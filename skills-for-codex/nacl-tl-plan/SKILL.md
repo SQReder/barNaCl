@@ -25,12 +25,53 @@ Planning creates implementation artifacts from SA graph data. Read
    external provider/protocol whose `.tl/external-contracts/<slug>.md` is
    absent on disk OR has empty required sections. See **External Contracts
    Gate** below.
-4. Build an execution wave plan from dependencies and priorities.
-5. Present the planned files, graph writes, and wave structure.
-6. Stop for confirmation before writing `.tl/` files or graph TL nodes.
-7. Generate self-sufficient task files, API contracts, master plan, status, and
+4. **Pre-mortem pass** over risky tasks only — see **Pre-Mortem Pass** below.
+5. Build an execution wave plan from dependencies and priorities.
+6. Present the planned files, graph writes, and wave structure.
+7. Stop for confirmation before writing `.tl/` files or graph TL nodes.
+8. Generate self-sufficient task files, API contracts, master plan, status, and
    changelog entries from templates.
-8. Verify file structure and graph task counts when possible.
+9. Verify file structure and graph task counts when possible.
+
+## Pre-Mortem Pass
+
+Runs before the wave plan, over risky tasks only. Select every task matching any
+criterion: it involves a DB schema migration; it changes an existing endpoint's
+path, shape, or contract rather than adding a new one; it touches a domain
+entity with a fan-in of three or more distinct consumers (use cases, forms, or
+endpoints, counted from the graph); it upgrades a dependency. Tasks matching no
+criterion skip the pass — do not pre-mortem trivial work.
+
+For each selected task invoke `nacl-tl-premortem` with the task as the target.
+
+**Availability — halt, never improvise.** Before the first invocation, confirm
+the skill resolves — it is listed among the available skills, or
+`../nacl-tl-premortem/SKILL.md` is readable. If it does not resolve, halt the
+pass and report `Status: BLOCKED`, workflow detail `PREMORTEM_SKILL_UNAVAILABLE`,
+naming the remedy (re-run the Codex skill installer). Never reconstruct the
+pre-mortem from memory: an improvised prompt returns a plausible report while
+skipping the blast radius, the mandatory agent-executor-error category, and the
+report contract, so the pass leaves no trace while appearing to have run.
+
+Verdict handling, as plan rework:
+
+- `go` — nothing changes.
+- `go_conditional` — materialize the mitigations: pre-flight checks become task
+  sub-steps, standalone mitigations become new TECH tasks placed in an earlier
+  wave than the threatened task, and trap tests are named in the task's test
+  section.
+- `no_go` — re-plan that task once with the blocking Tigers as input and re-run
+  the pre-mortem. A second `no_go` stops the pass and asks the user to choose an
+  approach or override with a rationale.
+
+**Persistence.** Graph persistence of the assessment is unavailable through the
+pilot gateway (`tl-premortem-gap`, `PREMORTEM_RESOURCE_UNAVAILABLE`), so the
+pass produces no `PM-###` ids and no `Risk` nodes. Mitigation TECH tasks are
+still written as ordinary tasks; the risk-to-task link exists only in the task
+text. Report the pass as a mandatory summary line —
+`Premortems: N run (G go / C cond / X no-go), persistence NOT_RUN`, or
+`Premortems: none (no task matched a risk criterion)`, or the halted form above.
+Never claim a `Premortem` or `Risk` node was written.
 
 ## External Contracts Gate
 
@@ -228,6 +269,11 @@ if violations:
   context.
 - Modify root-level source skill folders.
 - Select or constrain the runtime model.
+- Skip the pre-mortem pass for a task matching a risk criterion, reconstruct it
+  from memory when `nacl-tl-premortem` does not resolve, or omit its mandatory
+  summary line.
+- Claim a `Premortem` or `Risk` node was persisted; the pilot gateway has no
+  such resource type.
 
 ### Conditional Tools And Actions
 
@@ -240,6 +286,8 @@ if violations:
 
 - Use `BLOCKED` when SA graph data, templates, permissions, or confirmation are
   missing.
+- Use `BLOCKED` workflow detail `PREMORTEM_SKILL_UNAVAILABLE` when the
+  pre-mortem pass cannot resolve `nacl-tl-premortem`.
 - Use `BLOCKED` workflow detail `external-contract-missing` when the External
   Contracts Gate fails because a referenced `.tl/external-contracts/<slug>.md`
   is absent on disk.
@@ -259,6 +307,7 @@ if violations:
 ### Preserved Methodology
 
 - Graph-based planning from SA specifications.
+- Pre-mortem pass over risky tasks, with mitigations materialized as tasks.
 - Wave planning by dependencies and priority.
 - Self-sufficient backend, frontend, technical, and API contract task files.
 - TL graph Task and Wave awareness.
