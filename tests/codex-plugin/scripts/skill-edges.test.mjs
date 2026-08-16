@@ -100,6 +100,21 @@ test("prose that declares an undeclared caller fails", async () => {
   }
 });
 
+test("a wholly undeclared gate skill with sub-agent prose fails", async () => {
+  const root = await fixture({
+    "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
+    "nacl-new-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /nacl-new-gate\/SKILL\.md declares caller nacl-demo-caller/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("the repository's own declared edges are reciprocal", () => {
   const result = spawnSync(process.execPath, [script], { cwd: repoRoot, encoding: "utf8" });
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);

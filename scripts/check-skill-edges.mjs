@@ -3,7 +3,7 @@
 // every tree that ships both skills. A callee may declare "invoked by X" while
 // X never mentions it — the gate then exists only on paper. That one-directional
 // reference is exactly what this check refuses.
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -93,14 +93,18 @@ async function checkUndeclaredProse(edges) {
   for (const edge of edges) {
     for (const caller of edge.callers) declared.add(`${caller} -> ${edge.callee}`);
   }
-  for (const edge of edges) {
-    const content = await readIfPresent(`${edge.callee}/SKILL.md`);
+  // Scan every Claude source skill, not only the declared callees — a brand-new
+  // gate skill is exactly the case the declared list cannot know about yet.
+  const entries = await readdir(root, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith("nacl-")) continue;
+    const content = await readIfPresent(`${entry.name}/SKILL.md`);
     if (content === null) continue;
     for (const match of content.matchAll(SUBAGENT_DECLARATION)) {
       for (const name of match[1].matchAll(/`(nacl-[a-z0-9-]+)`/g)) {
-        const pair = `${name[1]} -> ${edge.callee}`;
+        const pair = `${name[1]} -> ${entry.name}`;
         if (!declared.has(pair)) {
-          errors.push(`${edge.callee}/SKILL.md declares caller ${name[1]} that scripts/skill-edges.json omits`);
+          errors.push(`${entry.name}/SKILL.md declares caller ${name[1]} that scripts/skill-edges.json omits`);
         }
       }
     }

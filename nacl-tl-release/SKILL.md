@@ -174,7 +174,7 @@ are the canonical episodes these gates exist to prevent.
 | 2 | `tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **Type-aware** — see below: a fix-only release proves verification through the fix pipeline's own artifacts, not through a QA aggregate it never produces. | `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)` | `upstream-qa-unverified` |
 | 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** The Step 0 live capture (node count, label histogram, rel-type histogram) held in `release-status.json` as `graph.baseline` is compared to the current live state via direct Cypher query at Step 7. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
 | 4 | `/nacl-sa-validate full` reports `Status: FAIL` with at least one finding at `severity: CRITICAL` | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
-| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. **Evaluated where the evidence can exist:** at Step 5 in `deploys_from: merge` topology, at Step 6.5 (after the tag is pushed) in `deploys_from: tag` — where production runs only from a `v*` tag, no golden path can execute against this release before Step 6, and demanding it earlier makes the gate unsatisfiable rather than strict. | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
+| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. **Evaluated where the evidence can exist:** before Step 6 (tagging) in `deploys_from: merge` topology, at Step 6.5 (after the tag is pushed) in `deploys_from: tag` — where production runs only from a `v*` tag, no golden path can execute against this release before Step 6, and demanding it earlier makes the gate unsatisfiable rather than strict. | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid (unexpired, well-formed) exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci` matching what is actually skipped. | `RELEASE HALTED — UNVERIFIED (skipped-pr-without-prototype-exception)` or `(skipped-ci-without-prototype-exception)` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
 | 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports an `L8` finding — at least one node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents were never re-synced; typically Tasks whose source UC moved but were never re-planned). This is distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 is specifically "a recorded change has un-propagated dependents." Clear by running `/nacl-tl-plan` (regenerates stale tasks) or re-reviewing the flagged nodes. | `RELEASE HALTED — UNVERIFIED (stale-downstream)` | `stale-downstream` |
 
@@ -409,7 +409,14 @@ the gates, and does NOT extend over multiple invocations.
      merged --base {main_branch}` since `git describe --tags --abbrev=0`).
    - After the gate, jump to Step 3 (verify production deployment).
 
-3. **Capture the graph baseline (live).** Query the current node count, label
+3. Check for existing `.tl/release-status.json`:
+   - If exists → **RESUME MODE** (skip to incomplete step)
+
+   Determine this **before** item 4 writes anything: item 4 creates the state
+   file on a fresh run, so a resume check placed after it would always read
+   `exists`.
+
+4. **Capture the graph baseline (live).** Query the current node count, label
    histogram, and rel-type histogram directly from the project's Neo4j via
    `mcp__neo4j__read-cypher` — never from a `.cypher` export or a
    `_summary.json`, which are stale by construction — and write it to
@@ -425,9 +432,6 @@ the gates, and does NOT extend over multiple invocations.
    question. In RESUME MODE keep the baseline the interrupted run wrote; if the
    state file has none, re-capture here and note it in the report — a run whose
    baseline predates its own start cannot prove freshness.
-
-4. Check for existing `.tl/release-status.json`:
-   - If exists → **RESUME MODE** (skip to incomplete step)
 
 5. Ensure we're on the base branch or can switch to it:
    ```bash
@@ -460,7 +464,9 @@ gh pr view 45 --json number,title,headRefName,mergeable,reviews,statusCheckRollu
 
 **If no PRs found:** skip Steps 1-3, proceed to Step 4 (tag-only mode — code was merged manually or via direct strategy). Step 6.5 still runs in `tag` topology: a tag-only release still deploys, and an unverified deploy is not a release.
 
-Write initial `.tl/release-status.json` with discovered PRs.
+Add the discovered PRs to `.tl/release-status.json`, merging into the file
+Step 0 already created — do not rewrite it from scratch, or the run destroys
+its own `graph.baseline` and Step 7 has nothing to diff against.
 
 ---
 
@@ -783,6 +789,7 @@ Compare the two dates:
 
 ```bash
 git tag -a v1.3.0 -m "Release v1.3.0 — Analytics Funnel Dashboard"
+tag_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # captured before the push; Step 6.5 filters runs by it
 git push origin v1.3.0
 ```
 
