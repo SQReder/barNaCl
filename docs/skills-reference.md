@@ -4,7 +4,7 @@
 
 # Skills Reference
 
-NaCl provides **59 skills** organized by layer and function. All skills follow the `nacl-{layer}-{action}` naming convention: **BA** = Business Analysis, **SA** = System Analysis, **TL** = TeamLead. Skills are invoked as slash commands (e.g. `/nacl-tl-fix`, `/nacl-ba-full`) via the CLI, or as `/nacl:<name>` namespaced commands through the "nacl" Claude Code plugin (a subset of skills; see [README.md](../README.md#choose-the-runtime-channel)), and can delegate to each other through sub-agent orchestration.
+NaCl provides **60 skills** organized by layer and function. All skills follow the `nacl-{layer}-{action}` naming convention: **BA** = Business Analysis, **SA** = System Analysis, **TL** = TeamLead. Skills are invoked as slash commands (e.g. `/nacl-tl-fix`, `/nacl-ba-full`) via the CLI, or as `/nacl:<name>` namespaced commands through the "nacl" Claude Code plugin (a subset of skills; see [README.md](../README.md#choose-the-runtime-channel)), and can delegate to each other through sub-agent orchestration.
 
 > **See also:** [Skill Modifiers Reference](skill-modifiers.md) — full documentation of all flags, modes, and subcommands.
 
@@ -78,7 +78,7 @@ Shared libraries, rendering, and project scaffolding.
 
 ---
 
-## TL Skills — TeamLead (26)
+## TL Skills — TeamLead (27)
 
 TeamLead skills for the full development lifecycle -- from planning through release.
 
@@ -87,6 +87,7 @@ TeamLead skills for the full development lifecycle -- from planning through rele
 | Skill | Description | Example invocation | Key modifiers |
 |-------|-------------|-------------------|---------------|
 | `nacl-tl-plan` | Development planning from SA specifications. Creates paired BE+FE tasks, TECH tasks, api-contracts, and execution waves. | `/nacl-tl-plan` | `scope=`, `--feature FR-NNN` |
+| `nacl-tl-premortem` | Technical pre-mortem of a planned change: blast radius via graph, Tiger/Paper/Elephant risk register, rollback plan, GO/NO-GO as plan rework. Writes Premortem/Risk nodes. | `/nacl-tl-premortem UC101` | — |
 | `nacl-tl-next` | Wave-aware next task recommendation with phase-level priorities. Understands execution waves, BE/FE dependencies, sync/stubs/qa phases, and critical path analysis. | `/nacl-tl-next` | `--be`, `--fe`, `--tech`, `--wave N`, `--list` [+3](skill-modifiers.md#nacl-tl-next) |
 | `nacl-tl-status` | Project status reporting with per-phase progress tracking. Displays BE/FE progress per UC, TECH tasks, waves, stubs summary, QA results, sync status. | `/nacl-tl-status` | `--waves`, `--be`, `--fe`, `--tech`, `--qa`, `--blocked`, `--compact` [+1](skill-modifiers.md#nacl-tl-status) |
 | `nacl-tl-intake` | Triage and decompose user requests into features, bugs, and tasks. Classifies, groups by cohesion, validates with INVEST, then auto-executes the appropriate skill. | `/nacl-tl-intake` | — |
@@ -197,7 +198,7 @@ They route into the internal catalog and preserve confirmation gates. The
 skills-only Codex layout is compatibility-only; ordinary users install the
 full plugin from the Codex UI.
 
-## Codex Internal Inventory (60)
+## Codex Internal Inventory (61)
 
 This generated inventory is defined by `plugins/nacl/resources/package-index.json`:
 
@@ -250,6 +251,7 @@ nacl-tl-hotfix
 nacl-tl-intake
 nacl-tl-next
 nacl-tl-plan
+nacl-tl-premortem
 nacl-tl-qa
 nacl-tl-reconcile
 nacl-tl-regression-test

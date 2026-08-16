@@ -119,6 +119,25 @@ Main branch: {main_branch} (fetched: OK)
 Changes: {file count | commit hash | "will be authored"}
 ```
 
+### Step 1.5: PRE-MORTEM (compact) -- announce: "Step 1.5: PRE-MORTEM"
+
+Every hotfix targets main by definition — run a COMPACT premortem, always.
+Invoke `/nacl:tl-premortem` with the hotfix description and affected ids;
+compact mode: blast radius + Tigers only (skip full Paper-Tiger/Elephant
+enumeration), 3–5 scenarios minimum, verdict required.
+
+- `go` — continue to Step 2.
+- `go_conditional` — apply blocking-Tiger mitigations within this hotfix
+  (guard, feature flag, trap test) before Step 2; hotfix-urgency risks stay
+  open in the graph.
+- `no_go` — a hotfix that fails its premortem is not a hotfix: STOP and
+  route back to `/nacl:tl-fix` for a proper fix (no automatic retry here —
+  emergency path defers to the full pipeline). User may override with
+  rationale (`Risk.status='accepted'`).
+
+This step is exempt from `--yes` (it is a safety prompt, not a convenience
+prompt) only when the verdict is `no_go`; `go`/`go_conditional` do not prompt.
+
 ### Step 2: PREPARE -- announce: "Step 2: PREPARE"
 
 **Goal:** Preserve the feature branch state and create the hotfix branch.

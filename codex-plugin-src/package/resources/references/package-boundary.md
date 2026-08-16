@@ -2,7 +2,7 @@
 
 The cached `plugins/nacl` directory is the complete runtime package for Codex
 CLI and Desktop. Public discovery is limited to the ten directories under
-`skills/`. The 60 current Codex workflows remain internal under
+`skills/`. The 61 current Codex workflows remain internal under
 `resources/workflows/` and are loaded deliberately by those conductors.
 
 The package also contains the source methodology references, templates,

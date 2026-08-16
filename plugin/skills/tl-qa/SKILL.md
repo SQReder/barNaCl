@@ -675,6 +675,13 @@ Headline vocabulary (use these exact labels):
 - No CRITICAL bugs found
 - No MAJOR bugs in the main flow
 - Main flow completes end-to-end without errors
+- Any `nav-actions-C2-DEFERRED:<uc_id>` marker on the task has been **resolved
+  this run** — the QA trace captured the deferred natural entrypoint and the
+  marker was rewritten to `nav-actions-GREEN:<uc_id>` (see [Nav-actions
+  Condition 2 enforcement](#nav-actions-condition-2-enforcement-c2-deferred-marker)
+  below). If the marker is present but the trace does not exercise the natural
+  entrypoint, QA COMPLETE is **forbidden** — emit `QA INCOMPLETE — REGRESSION`
+  (workflow detail `nav-actions-no-natural-entrypoint-evidence`).
 
 ### QA APPLIED — UNVERIFIED — triggers when:
 
@@ -769,6 +776,59 @@ On re-run of `/nacl:tl-qa UC###`:
 | Element not found | Screenshot current state, try alternative selectors, retry once, then FAIL |
 | Timeout / slow response | Wait up to 10s, retry once, then screenshot and FAIL |
 | JavaScript error | Use `playwright_evaluate` to check errors, screenshot, include in report |
+
+---
+
+## Nav-actions Condition 2 enforcement (C2-DEFERRED marker)
+
+**Why QA owns this.** The `nacl-tl-review` skill defers nav-actions Condition 2
+(the natural-entrypoint proof) at first-pass review, because review runs before
+QA in the lifecycle and no QA artifact exists yet. Review records the deferral
+as a `nav-actions-C2-DEFERRED:<uc_id>` marker in `Task.verification_evidence` /
+`status.json`. **QA is the step that produces the entrypoint evidence**, so QA
+is the step that discharges the deferral. (A `nacl-tl-ship` backstop refuses any
+task whose evidence still carries an unresolved marker — so a UC that never runs
+QA cannot ship with the check silently skipped.)
+
+**Run this whenever a `nav-actions-C2-DEFERRED:<uc_id>` marker is present** on
+the task being QA'd. **`status.json` → the task's `verification_evidence` string
+is authoritative for this marker** (QA runs as the verifier subagent, which has
+no graph-write tool; the graph copy is a main-thread best-effort mirror). Read
+the marker from `status.json`; treat the graph copy as advisory only.
+
+1. **Identify the deferred entrypoint.** From the SA graph, read the UC's Form
+   and its `HAS_INBOUND_ACTION` parent component(s) + affordance `label`(s)
+   (`nacl-sa-ui/references/reachability.cypher`). This is the natural entrypoint
+   the deferral owes proof for.
+2. **Verify it in the QA trace.** The main-flow journey for this run MUST begin
+   at the parent screen's canonical route, click the affordance matching a
+   `HAS_INBOUND_ACTION.label`, and arrive at the UC's Form route — captured with
+   screenshots (parent screen rendering the affordance + target Form reached).
+   If the standard acceptance journey already starts from a deeper state, add an
+   explicit "Entrypoint path" step that exercises the parent → affordance → Form
+   navigation.
+3. **Resolve the marker:**
+   - **PASS** (trace captures the natural entrypoint): rewrite the evidence —
+     replace `nav-actions-C2-DEFERRED:<uc_id>` with `nav-actions-GREEN:<uc_id>`
+     in the task's `verification_evidence` string in `status.json` (authoritative
+     — write it here via the same mechanism QA uses for other `status.json`
+     updates). The graph `Task.verification_evidence` is mirrored best-effort by
+     the main thread when graph-write is available; ship reads `status.json`, so
+     the `status.json` write is the one that discharges the marker. Record an
+     "Entrypoint path" section in `qa-report.md`
+     listing `parent screen → affordance label → target Form` with screenshot
+     references.
+   - **FAIL** (no natural-entrypoint navigation in the trace, or the affordance
+     is unreachable): leave the marker in place, emit
+     `QA INCOMPLETE — REGRESSION` with workflow detail
+     `nav-actions-no-natural-entrypoint-evidence`, and recommend an SA graph /
+     entrypoint fix. Do NOT rewrite the marker to GREEN.
+4. **No marker present:** this section is a no-op; proceed with the normal
+   verdict logic.
+
+The marker resolution is part of the verdict: an otherwise-passing run that
+leaves a `nav-actions-C2-DEFERRED` marker unresolved cannot be `QA COMPLETE`
+(see the QA COMPLETE gate above).
 
 ---
 

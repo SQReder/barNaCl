@@ -9,7 +9,7 @@ NaCl packages a bounded workflow layer and a project-scoped graph gateway for Co
 <!-- doc-key: product-summary -->
 ## Product summary
 
-The plugin routes business analysis, system analysis, delivery, diagnosis, verification, migration, and publication requests through ten public entries. Those conductors load only the relevant one of 60 internal workflows. A package-local MCP server exposes 25 schema-bounded tools; it does not accept arbitrary graph statements or secret values.
+The plugin routes business analysis, system analysis, delivery, diagnosis, verification, migration, and publication requests through ten public entries. Those conductors load only the relevant one of 61 internal workflows. A package-local MCP server exposes 25 schema-bounded tools; it does not accept arbitrary graph statements or secret values.
 
 The normal user receives a plugin card or share/install link from the owner, installs through Codex, grants only the displayed permissions, fully restarts, opens a new task, and runs the installation doctor. Private sharing is intended but not yet verified for NaCl. Public listing is future Wave 10 work.
 

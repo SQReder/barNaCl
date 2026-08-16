@@ -57,6 +57,6 @@
 - [Сценарии](workflows.ru.md) — end-to-end-маршруты.
 - [Настройка графа](setup/graph-setup.ru.md) — режимы local, create и connect.
 - [Гайд по скиллам](skills-guide.ru.md) — выбор одного из десяти публичных скиллов.
-- [Каталог скиллов](skills-reference.ru.md) — точный inventory: 10 public и 60 internal.
+- [Каталог скиллов](skills-reference.ru.md) — точный inventory: 10 public и 61 internal.
 - [Конфигурация](configuration.md) — `config.yaml`, секреты и маршрутизация к серверу.
 - [Гайды для платформ](setup/install-macos.ru.md) — macOS; [Linux](setup/install-linux.ru.md); [Windows](setup/install-windows.ru.md).

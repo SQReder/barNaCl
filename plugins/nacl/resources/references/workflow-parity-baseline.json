@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "sourceChain": "root -> skills-for-codex -> plugins/nacl",
-  "codexRootWorkflowCount": 60,
-  "byteIdenticalCount": 39,
+  "codexRootWorkflowCount": 61,
+  "byteIdenticalCount": 40,
   "deliberateDivergences": [
     {
       "workflow": "nacl-ba-full",

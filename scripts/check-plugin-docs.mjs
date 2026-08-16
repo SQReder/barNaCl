@@ -62,7 +62,7 @@ const LEGACY_DOCS = new Set([
   "docs/setup/codex-legacy-compatibility.ru.md",
 ]);
 
-const ACCEPTED_COUNTS = Object.freeze({ publicSkills: 10, internalWorkflows: 60, mcpTools: 25 });
+const ACCEPTED_COUNTS = Object.freeze({ publicSkills: 10, internalWorkflows: 61, mcpTools: 25 });
 
 const PROVISION_RUNBOOKS = new Set([
   "docs/runbooks/provision-shared-graph-vps.md",

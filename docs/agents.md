@@ -14,7 +14,7 @@ Claude models differ in reasoning depth and cost:
 | **Sonnet** | Balanced speed and quality | $15 | Code generation, structured content, testing |
 | **Haiku** | Fast, low-latency | $5 | Status queries, quick lookups, sync |
 
-Running all 59 skills on Opus wastes budget on tasks that Sonnet handles equally well. Running everything on Haiku loses quality where reasoning matters. The agent architecture routes each skill to the right model.
+Running all 60 skills on Opus wastes budget on tasks that Sonnet handles equally well. Running everything on Haiku loses quality where reasoning matters. The agent architecture routes each skill to the right model.
 
 ## Skill Frontmatter
 
@@ -41,7 +41,7 @@ Agents live in `.claude/agents/` and are symlinked to `~/.claude/agents/` during
 
 Six agents are routed whole skills via the orchestrators. The seventh -- `diagnostician` -- is not routed a top-level skill; it is invoked as a sub-agent to run **Phase A of `nacl-tl-fix`** (the diagnose-and-spec half), the way `nacl-tl-regression-test` is invoked as a sub-agent to write a test.
 
-### strategist -- Opus, high effort (12 skills)
+### strategist -- Opus, high effort (13 skills)
 
 The thinking brain. Reads, analyzes, judges -- never writes code.
 
@@ -50,7 +50,7 @@ The thinking brain. Reads, analyzes, judges -- never writes code.
 **Skills:**
 - SA architecture: `nacl-sa-architect`, `nacl-sa-domain`, `nacl-sa-feature`, `nacl-sa-validate`, `nacl-sa-uc`
 - BA validation: `nacl-ba-validate`
-- TL planning: `nacl-tl-plan`, `nacl-tl-intake`, `nacl-tl-diagnose`, `nacl-tl-reconcile`
+- TL planning: `nacl-tl-plan`, `nacl-tl-intake`, `nacl-tl-diagnose`, `nacl-tl-premortem`, `nacl-tl-reconcile`
 - TL quality: `nacl-tl-review`, `nacl-tl-hotfix`
 
 **Why Opus:** These skills make decisions that cascade downstream. Wrong architecture wastes all development. Missed review findings become production bugs. Misclassified triage wastes entire cycles.
@@ -144,7 +144,7 @@ Skills are **not** preloaded into agents. The orchestrator passes the specific s
                 opus (18)             sonnet (34)           haiku (6)
               ┌─────────────┐    ┌──────────────────┐    ┌──────────┐
   effort:high │ strategist  │    │                  │    │          │
-              │ (12 skills) │    │                  │    │          │
+              │ (13 skills) │    │                  │    │          │
               │ orchestrator│    │                  │    │          │
               │ (4 skills)  │    │                  │    │          │
               ├─────────────┤    ├──────────────────┤    │          │
@@ -190,7 +190,7 @@ See platform-specific guides: [macOS](setup/install-macos.md) | [Linux](setup/in
 
 1. **Thinkers don't write _code_.** The strategist has no Write or Edit tools — it reads, analyzes, and returns verdicts, so a reviewer can't silently "fix" code during review. The refinement the `diagnostician` adds: an Opus agent _may_ write **specifications** (docs, `.tl/*` artifacts, graph nodes) and still respect this principle, as long as it writes no production code and does not commit. The firewall that matters is **spec author ≠ code author** — the diagnostician authors the spec, the Sonnet core writes and commits the code. (The `analyst` agent is the same shape at Sonnet tier: it writes BA/SA specs, never code.)
 
-2. **Skills load on demand.** Agents don't preload skills via the `skills:` frontmatter field. 12 skills at 200-400 lines each would consume 2400-4800 lines of context before any work begins.
+2. **Skills load on demand.** Agents don't preload skills via the `skills:` frontmatter field. 13 skills at 200-400 lines each would consume 2600-5200 lines of context before any work begins.
 
 3. **Orchestrators never fork.** Orchestrators run in the main session so they can interact with the user at decision gates. They delegate via the Agent tool, not `context: fork`.
 

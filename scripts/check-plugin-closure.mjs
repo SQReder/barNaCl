@@ -426,7 +426,7 @@ async function main() {
     return;
   }
   process.stdout.write(
-    `Status: VERIFIED\nPlugin root: ${pluginRoot}\nFiles checked: ${files.length}\nPublic skills: 10\nInternal workflows: 60\nMarkdown inline code paths: ${markdownCodeStats.inlinePaths}\nMarkdown command paths: ${markdownCodeStats.commandPaths}\nMarkdown descriptive source paths: ${markdownCodeStats.descriptivePaths}\nMarkdown source-only annotations: ${markdownCodeStats.sourceOnlyPaths}\n`,
+    `Status: VERIFIED\nPlugin root: ${pluginRoot}\nFiles checked: ${files.length}\nPublic skills: 10\nInternal workflows: 61\nMarkdown inline code paths: ${markdownCodeStats.inlinePaths}\nMarkdown command paths: ${markdownCodeStats.commandPaths}\nMarkdown descriptive source paths: ${markdownCodeStats.descriptivePaths}\nMarkdown source-only annotations: ${markdownCodeStats.sourceOnlyPaths}\n`,
   );
 }
 

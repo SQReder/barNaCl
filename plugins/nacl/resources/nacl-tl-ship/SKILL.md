@@ -16,6 +16,9 @@ description: |
 - Prior verification status from .tl/status.json or YouGile task chat
   (six-status vocabulary: PASS / BLOCKED / UNVERIFIED / NO_INFRA /
   RUNNER_BROKEN / REGRESSION)
+- `Task.verification_evidence` markers — in particular an unresolved
+  `nav-actions-C2-DEFERRED:<uc_id>` marker triggers the Step 1 §0b backstop
+  (independent of the six-status row)
 - Local test-suite results (sanity check, NOT a substitute for upstream status)
 - config.yaml (git strategy)
 
@@ -148,6 +151,29 @@ If config.yaml missing → use all fallback defaults. If YouGile missing → ski
 
    **Local tests passing does NOT override prior UNVERIFIED/BLOCKED/unknown status.**
    Local tests are a sanity check, not a verification substitute.
+
+0b. **Nav-actions C2-DEFERRED backstop (independent of the six-status row):**
+
+   Scan the task's `verification_evidence` for an unresolved
+   `nav-actions-C2-DEFERRED:<uc_id>` marker. **Read `status.json` → the task's
+   `verification_evidence` string as the authoritative source** (ship runs as the
+   operator subagent, which has no graph-read tool; QA discharges the marker by
+   writing `status.json`, so that is where a cleared marker shows up). The graph
+   copy may lag and is advisory only — a `nav-actions-GREEN` in `status.json`
+   means the marker is discharged even if the graph still shows the old value.
+   This is
+   orthogonal to the six-status value — a task can be PASS-status yet still
+   carry the marker when its nav-actions Condition 2 was deferred at review and
+   never discharged by QA (e.g. a verify-only task with no QA phase, or a UC
+   that skipped QA).
+
+   | Marker state | Action |
+   |--------------|--------|
+   | No `nav-actions-C2-DEFERRED` marker present (or it was upgraded to `nav-actions-GREEN` by QA) | Proceed — the natural-entrypoint check is discharged. |
+   | `nav-actions-C2-DEFERRED:<uc_id>` still present | **HALT.** Report: `SHIP HALTED — UNVERIFIED (nav-actions C2 unenforced)`. The deferred natural-entrypoint check was never discharged. Run `/nacl-tl-qa <uc_id>` (which enforces and clears the marker), or a scoped entrypoint QA + re-review. No operator-prompt override at this gate — clearing the marker requires the QA evidence, not a confirmation. |
+
+   This backstop ensures the review-time deferral cannot reach a shipped state
+   with the natural-entrypoint check silently skipped.
 
    **Reaffirmed: ship never switches branches autonomously (P5).** Ship commits
    to the current branch only. Hotfix-to-main is a separate user-initiated skill

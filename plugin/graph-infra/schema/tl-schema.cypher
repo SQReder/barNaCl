@@ -6,7 +6,7 @@
 // Description: Constraints, indexes, and documentation for the TL (Tech Lead)
 //              layer of the project graph, plus SA->TL handoff edges.
 //
-// Node Labels: Task, Wave, APIEndpoint
+// Node Labels: Task, Wave, APIEndpoint, Risk, Premortem
 //
 // Execute each statement separately — Neo4j requires one DDL per transaction.
 // =============================================================================
@@ -21,6 +21,10 @@ CREATE CONSTRAINT constraint_task_id IF NOT EXISTS  FOR (n:Task) REQUIRE n.id IS
 CREATE CONSTRAINT constraint_wave_id IF NOT EXISTS  FOR (n:Wave) REQUIRE n.id IS UNIQUE;
 
 CREATE CONSTRAINT constraint_apiendpoint_id IF NOT EXISTS  FOR (n:APIEndpoint) REQUIRE n.id IS UNIQUE;
+
+CREATE CONSTRAINT constraint_risk_id IF NOT EXISTS  FOR (n:Risk) REQUIRE n.id IS UNIQUE;
+
+CREATE CONSTRAINT constraint_premortem_id IF NOT EXISTS  FOR (n:Premortem) REQUIRE n.id IS UNIQUE;
 
 
 // ---------------------------------------------------------------------------
@@ -41,6 +45,12 @@ CREATE INDEX index_wave_number IF NOT EXISTS  FOR (n:Wave) ON (n.number);
 
 // APIEndpoint.path — lookup by path
 CREATE INDEX index_apiendpoint_path IF NOT EXISTS  FOR (n:APIEndpoint) ON (n.path);
+
+// Risk.status — filter "all open risks"
+CREATE INDEX index_risk_status IF NOT EXISTS  FOR (n:Risk) ON (n.status);
+
+// Risk.urgency — release gate looks up blocking tigers
+CREATE INDEX index_risk_urgency IF NOT EXISTS  FOR (n:Risk) ON (n.urgency);
 
 
 // ---------------------------------------------------------------------------
@@ -82,6 +92,38 @@ CREATE INDEX index_apiendpoint_path IF NOT EXISTS  FOR (n:APIEndpoint) ON (n.pat
 //   stale_reason: String,         // human-readable cause
 //   stale_since: DateTime,        // when stamped
 //   stale_origin: String          // id of the node whose change caused it (UC/FR)
+// }
+//
+// (:Premortem)-[:ASSESSES]->(:Task|:UseCase)
+//   A pre-mortem run assessed this task / use case.
+//
+// (:Premortem)-[:FOUND]->(:Risk)
+//   Risk discovered by that pre-mortem run.
+//
+// (:Risk)-[:THREATENS]->(:Task|:DomainEntity|:APIEndpoint)
+//   Concrete node named in the risk's failure mechanism.
+//
+// (:Risk)-[:MITIGATED_BY]->(:Task)
+//   Mitigation materialized as a task; closing the task sets Risk.status='mitigated'.
+//
+// Risk {
+//   id: String,               // "RISK-###", sequential (mirror of DEC-NNN allocation)
+//   scenario: String,         // symptom-level failure description
+//   category: String,         // taxonomy row: correctness|regression|contracts|data|performance|security|reliability|concurrency|observability|reversibility|ops|maintainability|agent-error
+//   classification: String,   // "tiger"|"paper"|"elephant"
+//   urgency: String,          // tigers only: "blocking"|"hotfix"|"watch"; else NULL
+//   detection: String,        // log/metric/test/alert that reveals the failure
+//   mitigation: String,       // planned counter-measure
+//   status: String,           // "open"|"mitigated"|"accepted"
+//   accepted_rationale: String // REQUIRED when status='accepted' (user override)
+// }
+//
+// Premortem {
+//   id: String,               // "PM-###"
+//   verdict: String,          // "go"|"go_conditional"|"no_go"
+//   date: Date,
+//   target: String,           // UC###/TECH###/free-text change label
+//   created_by: String        // "nacl-tl-premortem"
 // }
 //
 

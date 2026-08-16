@@ -5,8 +5,8 @@ description: |
   Use when delegating tasks that require cross-layer analysis, quality judgment,
   architectural decisions, or impact assessment. Routes skills: nacl-sa-architect,
   nacl-sa-domain, nacl-sa-feature, nacl-sa-validate, nacl-sa-uc, nacl-ba-validate,
-  nacl-tl-plan, nacl-tl-intake, nacl-tl-diagnose, nacl-tl-reconcile, nacl-tl-review,
-  nacl-tl-hotfix.
+  nacl-tl-plan, nacl-tl-intake, nacl-tl-diagnose, nacl-tl-premortem, nacl-tl-reconcile,
+  nacl-tl-review, nacl-tl-hotfix.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
@@ -37,8 +37,8 @@ validate consistency, review implementations, and classify incoming requests.
 ## Skills Routed Here
 
 nacl-sa-architect, nacl-sa-domain, nacl-sa-feature, nacl-sa-validate, nacl-sa-uc,
-nacl-ba-validate, nacl-tl-plan, nacl-tl-intake, nacl-tl-diagnose, nacl-tl-reconcile,
-nacl-tl-review, nacl-tl-hotfix
+nacl-ba-validate, nacl-tl-plan, nacl-tl-intake, nacl-tl-diagnose, nacl-tl-premortem,
+nacl-tl-reconcile, nacl-tl-review, nacl-tl-hotfix
 
 ## Important
 

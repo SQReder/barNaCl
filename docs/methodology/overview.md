@@ -4,7 +4,7 @@
 
 # The NaCl Methodology: Three Layers, One Graph
 
-NaCl is a set of 59 agent skills for Claude Code and Codex that cover the full software development lifecycle -- from business analysis through system specification to TDD development, code review, QA, and release. What makes NaCl different is not the number of skills but the methodology beneath them: a structured pipeline where all business and system analysis artifacts live in a Neo4j graph database, queryable by both humans and AI agents.
+NaCl is a set of 60 agent skills for Claude Code and Codex that cover the full software development lifecycle -- from business analysis through system specification to TDD development, code review, QA, and release. What makes NaCl different is not the number of skills but the methodology beneath them: a structured pipeline where all business and system analysis artifacts live in a Neo4j graph database, queryable by both humans and AI agents.
 
 This document explains the core ideas. The companion pages go deeper into each layer.
 
@@ -39,7 +39,7 @@ NaCl organizes work into three sequential layers. Each layer has its own skills,
 The language split is intentional. Analysis documents are read by business stakeholders who work in Russian. Code, task files, commit messages, and PR descriptions are read by developers who work in English. Each skill's prompt is written in the output language, so Claude naturally produces artifacts in the correct language.
 
 ```
-BA Layer (14 skills)          SA Layer (10 skills)          TL Layer (26 skills)
+BA Layer (14 skills)          SA Layer (10 skills)          TL Layer (27 skills)
 ---------------------         ---------------------         ---------------------
 Stakeholders, processes,      Modules, domain model,        Tasks, waves,
 entities, roles, glossary,    use cases, forms, roles,      TDD code, review,

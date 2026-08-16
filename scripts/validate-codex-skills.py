@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-EXPECTED_SKILL_COUNT = 60
+EXPECTED_SKILL_COUNT = 61
 EXPECTED_PYYAML_VERSION = "6.0.3"
 UPSTREAM_COMMIT = "4aa950d456c6c90174d3269d7eaab4a2823e5889"
 REPO_ROOT = Path(__file__).resolve().parent.parent

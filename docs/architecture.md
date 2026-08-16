@@ -126,7 +126,7 @@ Skills read `config.yaml` at runtime to adapt behavior to the project.
 ## Codex Runtime and Service Boundary
 
 The generated Codex artifact under `plugins/nacl/` exposes ten public
-conductor skills, keeps sixty internal workflows, and starts a bounded Node.js
+conductor skills, keeps sixty-one internal workflows, and starts a bounded Node.js
 MCP server with twenty-five tools. Its package index is the inventory contract;
 the root Claude sources remain the methodology source.
 

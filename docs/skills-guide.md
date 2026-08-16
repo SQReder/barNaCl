@@ -104,6 +104,7 @@ What do you need?
 | Situation | Skill | Key modifiers |
 |-----------|-------|---------------|
 | Create development plan from SA | `/nacl-tl-plan` | `--feature FR-NNN` |
+| Pre-mortem a planned change (blast radius, risk register, GO/NO-GO) | `/nacl-tl-premortem UC101` | |
 | Triage user requests | `/nacl-tl-intake` | |
 | Full batch workflow | `/nacl-tl-conductor` | `--items`, `--feature`, `--yes` |
 | Project status | `/nacl-tl-status` | `--waves`, `--be\|--fe\|--tech`, `--qa`, `--blocked`, `--compact` |

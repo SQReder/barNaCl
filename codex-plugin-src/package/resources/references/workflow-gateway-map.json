@@ -80,6 +80,14 @@
       "reason": "Any richer graph claim requires a named packaged query that the pilot does not expose."
     },
     {
+      "id": "tl-premortem-gap",
+      "workflows": ["nacl-tl-premortem"],
+      "sequence": "read-preflight",
+      "supported": "installation, project, health, schema, and count summary",
+      "gapCode": "PREMORTEM_RESOURCE_UNAVAILABLE",
+      "reason": "The pilot gateway exposes no Premortem or Risk resource type. Blast-radius reads and failure-scenario reporting may continue; persisting the pre-mortem verdict and its risks to the graph is BLOCKED and must be reported NOT_RUN."
+    },
+    {
       "id": "initialization",
       "workflows": ["nacl-init"],
       "sequence": "initialize",

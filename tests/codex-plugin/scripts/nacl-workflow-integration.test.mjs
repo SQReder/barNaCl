@@ -42,14 +42,14 @@ function description(content) {
   return match[1].trim();
 }
 
-test("all ten public entries and all 60 internal workflows have deterministic mapped coverage", async () => {
+test("all ten public entries and all 61 internal workflows have deterministic mapped coverage", async () => {
   const [index, map] = await Promise.all([json(indexPath), json(mapPath)]);
   assert.deepEqual(map.closedStatuses, CLOSED);
   assert.equal(Object.keys(map.publicEntries).length, 10);
   assert.deepEqual(Object.keys(map.publicEntries).sort(), [...index.publicEntrySkills].sort());
   const audited = map.workflowAuditGroups.flatMap((group) => group.workflows);
-  assert.equal(audited.length, 60);
-  assert.equal(new Set(audited).size, 60);
+  assert.equal(audited.length, 61);
+  assert.equal(new Set(audited).size, 61);
   assert.deepEqual([...audited].sort(), [...index.internalWorkflows].sort());
   for (const group of map.workflowAuditGroups) {
     assert.ok(Object.hasOwn(map.sequences, group.sequence), group.id);
@@ -383,7 +383,7 @@ test("public nacl-init exposes only the bounded legacy-symlink migration corrido
   assert.match(publicEntry, /status=FAILED.*mode=both/s);
   assert.match(publicEntry, /nacl_legacy_symlinks_plan/);
   assert.match(publicEntry, /nacl_legacy_symlinks_apply/);
-  assert.match(publicEntry, /fixed 60-name catalog/);
+  assert.match(publicEntry, /fixed 61-name catalog/);
   assert.match(publicEntry, /unknown `nacl-\*` artifacts, broken links, real files\/directories/);
   assert.match(publicEntry, /REMOVE_LEGACY_NACL_SYMLINKS:<plan-token>/);
   assert.match(publicEntry, /PARTIALLY_VERIFIED.*quarantine path/s);
@@ -392,7 +392,7 @@ test("public nacl-init exposes only the bounded legacy-symlink migration corrido
   assert.match(publicEntry, /never modifies their source targets, real files\/directories,\s*project graph data, or project agent profiles/s);
 });
 
-test("packaged workflow parity has 39 exact copies and 21 explicit hash-bound divergences", async () => {
+test("packaged workflow parity has 40 exact copies and 21 explicit hash-bound divergences", async () => {
   const [index, parity] = await Promise.all([json(indexPath), json(parityPath)]);
   const actualDivergences = [];
   let exact = 0;
@@ -403,7 +403,7 @@ test("packaged workflow parity has 39 exact copies and 21 explicit hash-bound di
     if (packagedSha256 === codexRootSha256) exact += 1;
     else actualDivergences.push({ workflow, packagedSha256, codexRootSha256 });
   }
-  assert.equal(index.internalWorkflows.length, 60);
+  assert.equal(index.internalWorkflows.length, 61);
   assert.equal(exact, parity.byteIdenticalCount);
   assert.equal(actualDivergences.length, parity.deliberateDivergences.length);
   assert.deepEqual(

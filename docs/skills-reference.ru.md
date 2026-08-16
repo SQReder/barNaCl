@@ -4,7 +4,7 @@
 
 # Каталог скиллов
 
-59 скиллов, организованных по уровням и функциям. Все скиллы следуют конвенции `nacl-{слой}-{действие}`: **BA** = Business Analysis, **SA** = System Analysis, **TL** = TeamLead.
+60 скиллов, организованных по уровням и функциям. Все скиллы следуют конвенции `nacl-{слой}-{действие}`: **BA** = Business Analysis, **SA** = System Analysis, **TL** = TeamLead.
 
 ## Оркестраторы
 
@@ -62,13 +62,14 @@
 | `nacl-publish` | Публикация графа в Docmost |
 | `nacl-init` | Создание CLAUDE.md + config.yaml для нового проекта |
 
-## TL — TeamLead (26 скиллов)
+## TL — TeamLead (27 скиллов)
 
 ### Планирование
 
 | Скилл | Описание |
 |-------|----------|
 | `nacl-tl-plan` | Создание задач из SA-спецификации |
+| `nacl-tl-premortem` | Технический пре-мортем изменения: радиус поражения через граф, реестр рисков Tiger/Paper/Elephant, план отката, вердикт GO/NO-GO как доработка плана |
 | `nacl-tl-intake` | Триаж запросов пользователей |
 | `nacl-tl-next` | Рекомендация следующей задачи |
 | `nacl-tl-status` | Статус проекта |
@@ -170,7 +171,7 @@ nacl-verify
 Они маршрутизируют работу во внутренний каталог и сохраняют confirmation gates. Codex-схема
 только со скиллами — legacy-совместимость; обычный путь идёт через полный плагин в UI.
 
-## Внутренний Codex-inventory (60)
+## Внутренний Codex-inventory (61)
 
 Этот сгенерированный inventory задан в `plugins/nacl/resources/package-index.json`:
 
@@ -223,6 +224,7 @@ nacl-tl-hotfix
 nacl-tl-intake
 nacl-tl-next
 nacl-tl-plan
+nacl-tl-premortem
 nacl-tl-qa
 nacl-tl-reconcile
 nacl-tl-regression-test

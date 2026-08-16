@@ -330,7 +330,7 @@ test("legacy fallback executes through an installer-created user symlink", async
       env: { HOME: home, PATH: process.env.PATH ?? "" },
     });
     assert.equal(install.status, 0, `${install.stdout}\n${install.stderr}`);
-    assert.match(install.stdout, /Summary: created=60 already_present=0 blocked=0/);
+    assert.match(install.stdout, /Summary: created=61 already_present=0 blocked=0/);
 
     const helperPath = path.join(
       home,

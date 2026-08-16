@@ -13,7 +13,7 @@ NaCl is a graph-first software-delivery framework for Claude Code and Codex. Bus
 | Claude Code Desktop | NaCl marketplace plugin | Supported by the current 2.24.0 package |
 | Claude Code CLI | Repository-backed Claude skills | Supported compatibility channel |
 
-For Codex, the full plugin is the normal path: one UI install supplies the application surface, ten public skills, sixty internal skills, and twenty-five bounded MCP tools. The old skills-only Codex layout is compatibility-only. See [Skill Installation](docs/setup/install-skills.md).
+For Codex, the full plugin is the normal path: one UI install supplies the application surface, ten public skills, sixty-one internal skills, and twenty-five bounded MCP tools. The old skills-only Codex layout is compatibility-only. See [Skill Installation](docs/setup/install-skills.md).
 
 <!-- doc-key: codex-installation -->
 ## Install in Codex Desktop
@@ -66,12 +66,12 @@ Root skills follow `nacl-{layer}-{action}`:
 |---|---|---:|---|
 | Business analysis | `nacl-ba-*` | 14 | Processes, entities, roles, rules, glossary, and validation |
 | System analysis | `nacl-sa-*` | 10 | Architecture, domain model, use cases, UI, roles, and validation |
-| TeamLead | `nacl-tl-*` | 26 | Planning, TDD, review, QA, deployment, release, and recovery |
+| TeamLead | `nacl-tl-*` | 27 | Planning, TDD, review, QA, deployment, release, and recovery |
 | Utilities | `nacl-*` | 6 | Core helpers, rendering, publishing, initialization, goals, and postmortems |
 | Migration | `nacl-migrate-*` | 3 | Deterministic Markdown-to-graph migration |
-| **Total** |  | **59** | Root Claude/repository inventory |
+| **Total** |  | **60** | Root Claude/repository inventory |
 
-The host packages intentionally expose different surfaces: Claude Desktop has 53 invocable skills, while Codex has 10 public conductors over a generated 60-skill internal catalog.
+The host packages intentionally expose different surfaces: Claude Desktop has 54 invocable skills, while Codex has 10 public conductors over a generated 61-skill internal catalog.
 
 <!-- doc-key: workflow -->
 ## Workflow
@@ -89,7 +89,7 @@ Strict mode is evidence-blocking: `BLOCKED`, `FAILED`, `NOT_RUN`, and `UNVERIFIE
 
 The current Claude package remains fully supported. Claude Code Desktop installs the marketplace plugin from the app UI or Claude plugin commands; Claude Code CLI can use the repository-backed compatibility channel. Choose one Claude channel per machine so duplicate skills do not shadow one another. The 2.24.0 SessionStart check warns about a dual install.
 
-Claude Desktop ships 53 invocable skills and seven agent profiles. Repository-backed Claude Code retains the complete 59 root skills. The `/goal` wrapper and repository-only migration/postmortem utilities remain outside the Desktop bundle where their host assumptions do not apply.
+Claude Desktop ships 54 invocable skills and seven agent profiles. Repository-backed Claude Code retains the complete 60 root skills. The `/goal` wrapper and repository-only migration/postmortem utilities remain outside the Desktop bundle where their host assumptions do not apply.
 
 <!-- doc-key: optional-integrations -->
 ## Optional integrations
@@ -154,7 +154,7 @@ NaCl/
   .claude/agents/       Claude cognitive profiles
   nacl-ba-*/            14 BA root skills
   nacl-sa-*/            10 SA root skills
-  nacl-tl-*/            26 TL root skills
+  nacl-tl-*/            27 TL root skills
   nacl-migrate-*/       3 deterministic migration skills
   nacl-core/            shared graph and language helpers
   nacl-render/          Markdown and Mermaid rendering
@@ -171,7 +171,7 @@ NaCl/
 <!-- doc-key: inventory -->
 ## Inventory
 
-The repository contains 59 root NaCl skills. The Codex package exposes 10 public conductors, contains 60 internal skills including `nacl-tl-core`, and provides 25 bounded MCP tools. Generated inventories are validated against the package index; see [Skills Reference](docs/skills-reference.md).
+The repository contains 60 root NaCl skills. The Codex package exposes 10 public conductors, contains 61 internal skills including `nacl-tl-core`, and provides 25 bounded MCP tools. Generated inventories are validated against the package index; see [Skills Reference](docs/skills-reference.md).
 
 <!-- doc-key: requirements -->
 ## Requirements

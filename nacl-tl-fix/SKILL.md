@@ -976,6 +976,34 @@ wrapper's envelope governs confirmation, not an interactive prompt.
 
 ---
 
+## Phase A.5 — PRE-MORTEM GATE (L2/L3 only)
+
+**Trigger.** Runs after Phase A returns the fix-plan and the USER GATE (L2/L3)
+has resolved, and ONLY when the classification is L2 or L3-spec-gap. L0/L1 skip
+this gate entirely — proceed straight to Phase B.
+
+**Run.** Invoke `/nacl-tl-premortem` (strategist sub-agent, opus) with the
+fix-plan artifact as the plan under assessment and the affected UC/Task ids as
+targets. When the Agent tool is unavailable (Codex runtime), run the premortem
+skill inline before Phase B.
+
+**Verdict handling (plan-rework semantics):**
+- `go` — proceed to Phase B unchanged.
+- `go_conditional` — merge every blocking-Tiger mitigation into the Phase B
+  plan before Step 6: pre-flight checks become Step 6 sub-steps; trap tests are
+  added to the `/nacl-tl-regression-test` request (Step 6d); hotfix-urgency
+  risks stay in the graph as open `Risk` nodes with their dates. Then proceed.
+- `no_go` — return ONCE to Phase A: re-run diagnosis with the premortem's
+  blocking Tigers as additional input, produce a revised fix-plan, re-run this
+  gate. If the second premortem also returns `no_go` — STOP and fire a USER
+  GATE: present both premortems and ask the user to pick an approach or
+  override (`Risk.status='accepted'` + rationale, recorded by the premortem
+  skill).
+
+**Report.** Step 8's report gains one line:
+`Premortem: PM-### — <verdict> (T tigers / P paper / E elephants)` or
+`Premortem: skipped (L0/L1)`.
+
 ## Phase B — EXECUTE (Steps 6–8, this skill / sonnet)
 
 **Phase B begins here.** Phase A has returned the fix-plan artifact and (for L2/L3)
@@ -1255,6 +1283,7 @@ Root cause: [what caused it]
 Level: L0/L1/L2/L3
 Status: <PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION>
 Fix-decision: DEC-NNN[, DEC-NNN ...] | none      ← Decision(s) authored in Step 5 (none for L0/L1); mirrors the commit trailer
+Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) | skipped (L0/L1)
 
 Docs updated:
   [file list or "— (L0/L1, docs are current)"]

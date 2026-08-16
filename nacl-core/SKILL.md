@@ -128,7 +128,7 @@ same writing BA/SA skill over the same nodes. Known limitation:
 Schema files: `graph-infra/schema/`
 - `ba-schema.cypher` — BA layer (13 node types: ProcessGroup, BusinessProcess, WorkflowStep, BusinessEntity, EntityAttribute, EntityState, BusinessRole, BusinessRule, GlossaryTerm, SystemContext, Stakeholder, ExternalEntity, DataFlow)
 - `sa-schema.cypher` — SA layer (12 node types)
-- `tl-schema.cypher` — TL layer (3 node types)
+- `tl-schema.cypher` — TL layer (5 node types: Task, Wave, APIEndpoint, Risk, Premortem)
 
 ## Task.verification_evidence — Taxonomy
 
@@ -205,7 +205,7 @@ Skills that only *read* terminal status (`nacl-tl-release`, `nacl-tl-deploy`, `n
 | nacl-sa-finalize | Statistics, ADR, readiness |
 | nacl-sa-full | Full SA orchestrator (10 phases) |
 
-### TL Layer (7 skills)
+### TL Layer (8 skills)
 | Skill | Purpose |
 |-------|---------|
 | nacl-tl-plan | Task planning from graph |
@@ -215,6 +215,7 @@ Skills that only *read* terminal status (`nacl-tl-release`, `nacl-tl-deploy`, `n
 | nacl-tl-full | Full lifecycle orchestrator |
 | nacl-tl-conductor | Batch process manager |
 | nacl-tl-hotfix | Emergency hotfix to main |
+| nacl-tl-premortem | Pre-mortem risk gate (Risk/Premortem nodes) |
 
 ### Output (2 skills)
 | Skill | Purpose |

@@ -41,7 +41,7 @@ export const WORKFLOW_TOOL_DEFINITIONS = Object.freeze([
   {
     name: "nacl_legacy_symlinks_apply",
     title: "Remove validated legacy NaCl skill symlinks",
-    description: "After exact confirmation, quarantine and remove only symlink entries from a current 60-name NaCl migration plan; targets and non-symlink user data are never deleted.",
+    description: "After exact confirmation, quarantine and remove only symlink entries from a current 61-name NaCl migration plan; targets and non-symlink user data are never deleted.",
     operation: "legacy-symlinks-apply",
     installationRecovery: true,
     inputSchema: objectSchema(
