@@ -23,7 +23,9 @@ state changes.
 4. Stop for confirmation before tagging, pushing, deploying, or updating
    external trackers.
 5. Execute approved release actions through available tools.
-6. Run post-release health checks.
+6. Run post-deploy health checks and walk the production golden path for every
+   UC the W3 matrix marks mandatory, recording the evidence in this run's own
+   release-state record before evaluating condition #5.
 7. Update changelog and release report when file editing is available and
    confirmed.
 
@@ -62,10 +64,10 @@ gates exist to prevent.
 | # | Condition | Closed `Status:` | Workflow detail |
 |---|---|---|---|
 | 1 | Upstream `nacl-tl-sync` verdict is `UNVERIFIED` (per W2) — wire-evidence missing for any UC with `actor != SYSTEM` | `BLOCKED` | `upstream-sync-unverified` |
-| 2 | `nacl-tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE` or `PROD_GOLDEN_PATH`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **Type-aware**: a fix-only release proves verification through the fix pipeline's artifacts instead (see below). | `BLOCKED` | `upstream-qa-unverified` |
+| 2 | `nacl-tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. `PROD_GOLDEN_PATH` is **excluded** from this gate: it is owned by condition #5 and cannot exist when the aggregate is produced. **Type-aware**: a fix-only release proves verification through the fix pipeline's artifacts instead (see below). | `BLOCKED` | `upstream-qa-unverified` |
 | 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a LIVE capture; NEVER from a stale `.cypher` export.** A live capture (node count, label histogram, rel-type histogram) taken at the start of THIS release run is compared to the current live state via direct Cypher query. Any delta = STALE. The baseline belongs to the run that reads it; a baseline written by an earlier release answers a different question. | `BLOCKED` | `graph-stale` |
 | 4 | `/nacl-sa-validate full` reports `Status: FAIL` with at least one finding at `severity: CRITICAL` | `BLOCKED` | `sa-validate-critical` |
-| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a `PROD_GOLDEN_PATH` evidence string in the QA aggregate (per W3 six-stage decomposition) for every UC where the matrix marks `PROD_GOLDEN_PATH` mandatory. Evaluated where the evidence can exist — see `Deploy topology` below. | `BLOCKED` | `missing-prod-golden-path` |
+| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release run itself walks the golden path against the deployed production build and records the result in **its own release-state record** (`production.golden_path`, bound to the deployed commit via `production.deployed_sha`) for every UC where the W3 matrix marks `PROD_GOLDEN_PATH` mandatory. That record — never the `nacl-tl-qa` aggregate — is the source of truth for this gate. Evaluated where the evidence can exist — see `Deploy topology` below. | `BLOCKED` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci`. | `BLOCKED` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
 | 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports an `L8` finding — ≥1 node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents, typically Tasks, were never re-synced). Distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 names "a recorded change with un-propagated dependents". Clear by running `/nacl-tl-plan` or re-reviewing the flagged nodes. | `BLOCKED` | `stale-downstream` |
 
@@ -82,11 +84,24 @@ is the canonical proof.
 `PROD_GOLDEN_PATH` evidence (per W3 six-stage decomposition) is a
 recorded end-to-end run of the UC's primary happy path against
 production: real auth, real database write, real provider call,
-real artifact returned. It lives in the QA aggregate as the
-`qa-stage:prod-golden-path:VERIFIED` evidence string. The release
-gate (condition #5) fires when this evidence is missing or
-`NOT_RUN` on a UC where the W3 matrix marks `PROD_GOLDEN_PATH`
-mandatory, EVEN IF the `/health` probe returned 200.
+real artifact returned. The release run **produces** it; it does
+not look it up. The gate (condition #5) fires when the run's own
+record is missing, `NOT_RUN`, or failed on a UC where the W3
+matrix marks `PROD_GOLDEN_PATH` mandatory, EVEN IF the `/health`
+probe returned 200.
+
+#### Why the QA aggregate cannot satisfy this gate
+
+The aggregate's `prod_golden_path` entry is task-bound and written
+before the release deploys anything. It carries no version, no
+deployed commit, and no timestamp tying it to the build now
+running in production, so accepting it would let a release inherit
+a walk performed against the previous deployment. The release run
+therefore executes the walk itself, stores per-UC evidence under
+its own reports directory, and records the outcome against
+`production.deployed_sha`. `nacl-tl-qa` exposes no stage-scoped
+invocation — do not invent an operator flag for it; execute the
+walk in the release run.
 
 ### Condition #2 is type-aware
 
@@ -107,20 +122,54 @@ Read `deploy.production.deploys_from` (`merge` | `tag`; default `merge` when
 absent). It decides WHEN production can be verified, and it is never inferred
 from the free-text `deploy.production.trigger` description.
 
-- `merge` — production deploys when the main branch moves. Health probe and
-  the condition-#5 `PROD_GOLDEN_PATH` check run after the merge, before the
-  tag, as before.
+- `merge` — production deploys when the main branch moves. The health probe
+  and the golden-path walk that feeds condition #5 run after the merge and
+  before the tag. The walk records the deployed commit; the tagging step then
+  asserts that the commit being tagged is that same commit, and refuses with
+  `missing-prod-golden-path` when it is not — otherwise the run would ship a
+  tag whose build nobody walked.
 - `tag` — production deploys only from a pushed `v*` tag. Before the tag
   exists nothing new is deployed: a health probe there measures the previous
   release, and demanding `PROD_GOLDEN_PATH` there makes condition #5
   unsatisfiable. Wait for CI on main, tag, then verify: deploy → verify →
-  mark. Nothing downstream (release artifact, tracker updates, `VERIFIED`)
-  may run before that verification passes.
+  mark. The post-tag CI wait must **require** an actual run — no pipeline
+  detected, or no run appearing for the tag, is a failure here, not the
+  warn-and-continue disposition used for ordinary branch waits, because the
+  tag is the only thing that triggers this deploy. Nothing downstream
+  (release artifact, tracker updates, `VERIFIED`) may run before that
+  verification passes.
+
+Both topologies use the same golden-path walk: determine the UC set from the
+W3 matrix, walk each UC against production, store the evidence per UC, then
+evaluate condition #5 against what was just recorded.
 
 A failed verification after the tag is published never rewrites history: the
 tag stays, the release is reported `FAILED` with the failing gate, and
 recovery is a new version. Deleting or re-pushing a published tag is
 prohibited.
+
+### Release-Run State And Resumption
+
+The run keeps its progress in a release-state record so an interrupted
+release resumes instead of restarting. Three rules make that safe:
+
+1. **Completed runs are archived, never reused.** When every phase of the
+   record reads done, archive it under the released version and start a fresh
+   record. Resuming a finished record silently re-releases it.
+2. **A failed production verification resumes at the version-bump phase with
+   a strictly greater version**, never at the tagging phase — the published
+   tag is immutable.
+3. **The `deferred_to_tag` sentinel has two lifetimes.** For the health
+   phase it means complete permanently in `tag` topology (the pre-tag probe
+   must never run there). For the production phase it means complete **only
+   while no tag has been pushed**; once the tag exists the deploy it defers
+   to exists too, the phase is incomplete, and the resume lands on the
+   post-tag verification. Collapsing the two lets a run interrupted between
+   tagging and verification skip the verification entirely.
+
+The tag push timestamp is captured **before** the push and stored in the
+record: it is what the post-tag CI wait filters runs by, and a timestamp
+recomputed after the fact would accept a run that predates the tag.
 
 ### `project_kind: prototype` + Signed Exception (PR/CI carve-out)
 

@@ -67,6 +67,13 @@ as `Requirement {type:'adr'}` (and any `docs/adr/*.md`) are backfilled into
 `:Decision` nodes with `migrated_to` set on the old node (never deleted).
 `nacl-sa-validate` L9 enforces non-empty rationale and the JUSTIFIES link.
 
+Every newly allocated `DEC-NNN` is written with `CREATE`, never `MERGE`, and on
+a uniqueness violation the maximum is re-read, incremented, and retried (up to 5
+attempts, then ask for an explicit id). Read-max-then-write is not atomic, and
+`MERGE` turns a lost race into a silent overwrite of another run's decision
+instead of a constraint error. Backfill writes that target an already-known id
+may still use `MERGE`. See `nacl-core` § Collision-safe allocation.
+
 Provenance gap-closure (FRs without a Decision, flagged by L9.1): write one honest
 `:Decision` per FR, with `rationale` drawn from the project's own records in
 priority order — FR `description`, else the FR markdown `## Feature Description` +

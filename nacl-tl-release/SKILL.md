@@ -1261,10 +1261,20 @@ On start, if `.tl/release-status.json` exists:
    all done                     → show report
    ```
 
-   `"deferred_to_tag"` counts as complete for the topology that set it:
-   `health` and `production` carry it through Steps 4–6 in `tag` topology, and
-   Step 6.5 is what clears `production`. Treating it as incomplete sends a
-   `tag`-topology resume back to a Step 3b that must not run.
+   `"deferred_to_tag"` is a sentinel with **two different lifetimes**, and
+   collapsing them reintroduces the unreachable-Step-6.5 bug through the back
+   door:
+
+   - `health = "deferred_to_tag"` is complete **permanently** in `tag` topology.
+     Step 3b must never run there; treating it as incomplete sends a resume back
+     to a probe that would measure the previous release.
+   - `production = "deferred_to_tag"` is complete **only while
+     `tag.status != "done"`**. Once the tag is pushed, the deploy it defers to
+     exists, and the sentinel means "Step 6.5 still owes this run a
+     verification" — so it is **incomplete** and the resume lands on Step 6.5.
+     Reading it as complete after the tag lets a run interrupted between Step 6
+     and Step 6.5 scan straight past production to `graph` and resume at Step 7,
+     stamping and releasing a deployment nobody verified.
 
 4. Report resume point:
    ```

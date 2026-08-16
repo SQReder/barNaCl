@@ -101,6 +101,25 @@ change-tracking ids:
   infix enables `STARTS WITH 'DEG-NNN-'` scoping, exactly like `SLC`. See
   `sa-schema.cypher` § 3-quinquies and `sa_uc_resilience`.
 
+### Collision-safe allocation (mandatory for every global-sequential id)
+
+Read-max-then-write is not atomic. Two runs — parallel agents, two sessions,
+two people on a shared graph — read the same maximum and compute the same next
+id. What happens next depends entirely on the write verb:
+
+- `MERGE` silently joins the two runs into one node. The second writer's
+  property set overwrites the first's, and both runs report success. That is
+  data loss with no error anywhere.
+- `CREATE` fails loudly on the `id IS UNIQUE` constraint every node label
+  carries (`graph-infra/schema/*.cypher`).
+
+So when allocating a **new** id: compute the candidate, write it with `CREATE`
+and never `MERGE`, and on a uniqueness violation re-read the maximum,
+increment, and retry. Give up after 5 attempts and ask the user for an explicit
+id rather than silently reusing one. `MERGE` remains correct only for updating
+a node whose id is already known — a caller-supplied id, or a re-run over an
+existing record — never for a freshly allocated one.
+
 If these files are unavailable, report:
 
 ```text

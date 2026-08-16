@@ -12,8 +12,8 @@
     },
     {
       "workflow": "nacl-core",
-      "packagedSha256": "c078a153332e472d7f3eeccc8309825d52a9f38fb10f22508cdee53218e61fc0",
-      "codexRootSha256": "c98b0a91ebbb6cc88846bf163be8657b9f8ea1ce41bfec1e06b9dee569fe3d53",
+      "packagedSha256": "384d6fe44cde192032f4ee880f496f9b3cc7d4f0e832dd9ada94a6d74aa97c98",
+      "codexRootSha256": "f83ebe128a58ee4c82b3c061c7818378aedf3725a1a7539881073b5ecb8cda77",
       "reason": "Uses package MCP preflight and removes checkout-relative fallback execution."
     },
     {
@@ -108,8 +108,8 @@
     },
     {
       "workflow": "nacl-tl-release",
-      "packagedSha256": "75969eac199952e8ca9a93e8874269c80a287f1338aa6d97e93a2c5d294a2a26",
-      "codexRootSha256": "47fff1550ac91501ef40c660e01f55c729d1a8e1414195b29f422eb0fdbae1f2",
+      "packagedSha256": "39e7f7456ed888f05cb63e92fbda65330c385aad5fef1c55379ff6e667c124f7",
+      "codexRootSha256": "016e455c2868a0d8f1f59be6a983bc54614ced408c0b7409a9a953b97beaf7e4",
       "reason": "Normalizes SA validation failure handling to the exact closed FAILED status."
     },
     {

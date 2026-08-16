@@ -81,6 +81,13 @@ the old one's `status='superseded'`. The Decision is mandatory — `nacl-sa-vali
 L9 refuses an active FeatureRequest with no linked Decision. After confirmed graph
 and file writes, read the `FeatureRequest` subgraph back before reporting success.
 
+Allocate `DEC-NNN` collision-safely, like every global-sequential id: write the
+freshly computed id with `CREATE`, never `MERGE`, and on a uniqueness violation
+re-read the maximum, increment, and retry (up to 5 attempts, then ask for an
+explicit id). `MERGE` on an allocated id silently folds two concurrent runs into
+one node and loses the first writer's rationale without an error. See
+`nacl-core` § Collision-safe allocation.
+
 ## Capabilities
 
 ### May Do
