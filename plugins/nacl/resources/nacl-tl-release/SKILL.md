@@ -161,7 +161,7 @@ topologies by the run that produced the deployment being verified:
 
 ```json
 "production": {
-  "status": "verified",
+  "status": "done",
   "deployed_sha": "9f2c1ab…",
   "version": "v1.3.0",
   "verified_at": "2026-04-11T15:20:00Z",
@@ -174,6 +174,17 @@ topologies by the run that produced the deployment being verified:
   }
 }
 ```
+
+`production.status` uses the **section vocabulary** shared by every top-level
+section's `status` field — `pending` / `in_progress` / `done` / `failed`, plus the
+`deferred_to_tag` sentinel — because that is the vocabulary the resumption scan
+compares against. A successful verification writes `"done"`, never `"verified"`:
+the scan looks for `production.status != "done"`, so any other success token
+reads as incomplete, re-runs a golden path that already passed, and keeps a
+finished state file from ever qualifying for archival — the next release would
+resume the previous one. The nested `golden_path.status` is a different field
+with its own vocabulary (`pending` / `verified` / `not_required` / `failed`) and
+is read only by gate #5.
 
 `production.deployed_sha` is the commit the verified deployment was built from —
 `git rev-parse {main_branch}` at Step 3c, the tagged commit at Step 6.5. It is
@@ -214,7 +225,7 @@ are the canonical episodes these gates exist to prevent.
 | 1 | Upstream `tl-sync` verdict is `UNVERIFIED` (per W2) — wire-evidence missing for any UC with `actor != SYSTEM` | `RELEASE HALTED — UNVERIFIED (upstream-sync-unverified)` | `upstream-sync-unverified` |
 | 2 | `tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **`PROD_GOLDEN_PATH` is excluded from this gate** — it cannot run before the deploy and is proven by gate #5 instead. **Type-aware** — see below: a fix-only release proves verification through the fix pipeline's own artifacts, not through a QA aggregate it never produces. | `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)` | `upstream-qa-unverified` |
 | 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** The Step 0 live capture (node count, label histogram, rel-type histogram) held in `release-status.json` as `graph.baseline` is compared to the current live state via direct Cypher query at Step 7. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
-| 4 | `/nacl-sa-validate full` reports `Status: FAILED` with at least one finding at `severity: CRITICAL` | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
+| 4 | `/nacl-sa-validate full` reports overall verification status `FAILED` — that skill's closed-vocabulary token for "any requested level has unresolved `CRITICAL` findings". Read that field; the report emits no other status line for this gate to match. | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
 | 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a recorded golden-path walk **against the version being released**, for every UC where the W3 matrix marks `PROD_GOLDEN_PATH` mandatory. **Source of truth:** `production.golden_path` in *this run's* `.tl/release-status.json`, bound to the deployed build via `production.deployed_sha` (which Step 6 asserts equals the commit being tagged) — never the `tl-qa` aggregate, which is written per task before the merge and therefore cannot attest any release version (see "Why the QA aggregate cannot satisfy this gate" below). **Evaluated where the evidence can exist:** Step 3c in `deploys_from: merge` topology (after main deployed), Step 6.5 in `deploys_from: tag` (after the tag deployed). | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid (unexpired, well-formed) exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci` matching what is actually skipped. | `RELEASE HALTED — UNVERIFIED (skipped-pr-without-prototype-exception)` or `(skipped-ci-without-prototype-exception)` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
 | 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports an `L8` finding — at least one node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents were never re-synced; typically Tasks whose source UC moved but were never re-planned). This is distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 is specifically "a recorded change has un-propagated dependents." Clear by running `/nacl-tl-plan` (regenerates stale tasks) or re-reviewing the flagged nodes. | `RELEASE HALTED — UNVERIFIED (stale-downstream)` | `stale-downstream` |
@@ -865,7 +876,10 @@ passes.
 3. **Record the outcome** in `.tl/release-status.json` under `production`, with
    `deployed_sha` set to the commit that is deployed (`git rev-parse
    {main_branch}` at Step 3c; the tagged commit at Step 6.5), `verified_at` set
-   to the UTC wall clock, and one entry per UC under `golden_path.ucs`.
+   to the UTC wall clock, and one entry per UC under `golden_path.ucs`. On a
+   passing walk set `production.status` to `"done"` — the section vocabulary the
+   resumption scan reads — and `golden_path.status` to `"verified"` (or
+   `"not_required"` per item 1). On a failing walk see the halt in item 4.
 
 4. **Evaluate gate #5** against the record just written — never against the
    `tl-qa` aggregate (see § "Why the QA aggregate cannot satisfy this gate").

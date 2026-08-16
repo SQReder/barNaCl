@@ -255,8 +255,8 @@ const TRANSFORMS = {
   },
   "package-closed-release-status": (input) => Buffer.from(replaceExact(
     input.toString("utf8"),
-    "`Status: FAIL` with at least one finding at `severity: CRITICAL`",
-    "`Status: FAILED` with at least one finding at `severity: CRITICAL`",
+    "reports **`Overall status:` `FAIL`** — the report's own header field, which that skill defines as \"one or more CRITICALs\". Read the header token, not a `Status:` line: the validation report has no such line, and a gate that greps for one never fires.",
+    "reports overall verification status `FAILED` — that skill's closed-vocabulary token for \"any requested level has unresolved `CRITICAL` findings\". Read that field; the report emits no other status line for this gate to match.",
     "package-closed-release-status",
   )),
 };

@@ -150,7 +150,7 @@ test("one-byte drift from an accepted audited-base target remains blocked", asyn
   }
 });
 
-test("plan recognizes the exact 61 catalog with 21 accepted divergences and allows missing entries", async () => {
+test("plan recognizes the exact 61 catalog with 20 accepted divergences and allows missing entries", async () => {
   const names = await exactNames();
   assert.equal(names.length, 61);
   const { home } = await makeHome(names);
@@ -161,8 +161,8 @@ test("plan recognizes the exact 61 catalog with 21 accepted divergences and allo
     assert.equal(plan.catalogSize, 61);
     assert.equal(plan.entries.length, 61);
     assert.equal(plan.missingCount, 0);
-    assert.equal(plan.entries.filter((entry) => entry.parity === "deliberate-divergence").length, 21);
-    assert.equal(plan.entries.filter((entry) => entry.parity === "byte-identical").length, 40);
+    assert.equal(plan.entries.filter((entry) => entry.parity === "deliberate-divergence").length, 20);
+    assert.equal(plan.entries.filter((entry) => entry.parity === "byte-identical").length, 41);
     assert.equal(plan.confirmation, `REMOVE_LEGACY_NACL_SYMLINKS:${plan.planToken}`);
 
     await rm(path.join(home, ".agents", "skills", names[0]));

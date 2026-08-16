@@ -112,7 +112,6 @@
     { "workflow": "nacl-tl-intake", "reason": "Keeps the package intake scorer self-contained." },
     { "workflow": "nacl-tl-next", "reason": "Replaces legacy claim scripts with exact bundled Task identity and lease tools." },
     { "workflow": "nacl-tl-plan", "reason": "Replaces inline relationship discovery with an honest named-query capability gap." },
-    { "workflow": "nacl-tl-release", "reason": "Normalizes SA validation failure handling to the exact closed FAILED status." },
     { "workflow": "nacl-tl-reopened", "reason": "Loads reopened-drain proof as an internal reference instead of a project-cwd command." },
     { "workflow": "nacl-tl-review", "reason": "Uses package-local deterministic review commands and evidence classification." },
     { "workflow": "nacl-tl-ship", "reason": "Replaces legacy claim release scripts with exact bundled Task lease tools." }

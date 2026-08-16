@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "sourceChain": "root -> skills-for-codex -> plugins/nacl",
   "codexRootWorkflowCount": 61,
-  "byteIdenticalCount": 40,
+  "byteIdenticalCount": 41,
   "deliberateDivergences": [
     {
       "workflow": "nacl-ba-full",
@@ -105,12 +105,6 @@
       "packagedSha256": "8fac0bfc69f687535d05095b007ffbf8ae04023da7d74c054408df5c9e52dfcb",
       "codexRootSha256": "3f4c3bd688a6eb838f3d526d3b6056c16b263d7becb1d8a34e7b8d5de5ff513f",
       "reason": "Replaces inline relationship discovery with an honest named-query capability gap."
-    },
-    {
-      "workflow": "nacl-tl-release",
-      "packagedSha256": "39e7f7456ed888f05cb63e92fbda65330c385aad5fef1c55379ff6e667c124f7",
-      "codexRootSha256": "016e455c2868a0d8f1f59be6a983bc54614ced408c0b7409a9a953b97beaf7e4",
-      "reason": "Normalizes SA validation failure handling to the exact closed FAILED status."
     },
     {
       "workflow": "nacl-tl-reopened",

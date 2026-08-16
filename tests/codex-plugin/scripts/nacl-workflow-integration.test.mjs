@@ -275,7 +275,7 @@ test("release methodology uses only closed statuses and FAILED plus CRITICAL blo
   );
   assert.throws(() => classifyReleaseSaValidation({ status: "FAIL", findings: [{ severity: "CRITICAL" }] }), /closed status/);
   const release = await readFile(path.join(pluginRoot, "resources", "workflows", "nacl-tl-release", "SKILL.md"), "utf8");
-  assert.match(release, /reports `Status: FAILED` with at least one finding at `severity: CRITICAL` \| `BLOCKED` \| `sa-validate-critical`/);
+  assert.match(release, /reports overall verification status `FAILED` — that skill's closed-vocabulary token for "any requested level has unresolved `CRITICAL` findings"\..+\| `BLOCKED` \| `sa-validate-critical`/);
   const packagedSource = await readFile(path.join(pluginRoot, "resources", "nacl-tl-release", "SKILL.md"), "utf8");
   for (const content of [release, packagedSource]) {
     for (const [, status] of content.matchAll(/Status:\s*([A-Z][A-Z_-]*)/g)) {
@@ -392,7 +392,7 @@ test("public nacl-init exposes only the bounded legacy-symlink migration corrido
   assert.match(publicEntry, /never modifies their source targets, real files\/directories,\s*project graph data, or project agent profiles/s);
 });
 
-test("packaged workflow parity has 40 exact copies and 21 explicit hash-bound divergences", async () => {
+test("packaged workflow parity has 41 exact copies and 20 explicit hash-bound divergences", async () => {
   const [index, parity] = await Promise.all([json(indexPath), json(parityPath)]);
   const actualDivergences = [];
   let exact = 0;
