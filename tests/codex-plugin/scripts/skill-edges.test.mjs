@@ -31,7 +31,7 @@ function run(root) {
 test("a reciprocal edge passes", async () => {
   const root = await fixture({
     "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
-    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
   });
   try {
     const result = run(root);
@@ -51,7 +51,7 @@ test("a caller that never mentions its callee fails — the defect this check ex
   try {
     const result = run(root);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /never mentions its declared callee nacl-demo-gate/);
+    assert.match(result.stderr, /never invokes its declared callee nacl-demo-gate/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -60,7 +60,7 @@ test("a caller that never mentions its callee fails — the defect this check ex
 test("a callee that drops a declared caller fails", async () => {
   const root = await fixture({
     "nacl-demo-gate/SKILL.md": "Standalone gate with no callers named.\n",
-    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
   });
   try {
     const result = run(root);
@@ -74,8 +74,8 @@ test("a callee that drops a declared caller fails", async () => {
 test("a caller shipped without its callee in the same tree fails", async () => {
   const root = await fixture({
     "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
-    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
-    "skills-for-codex/nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
+    "skills-for-codex/nacl-demo-caller/SKILL.md": "Run `nacl-demo-gate` first.\n",
   });
   try {
     const result = run(root);
@@ -89,7 +89,7 @@ test("a caller shipped without its callee in the same tree fails", async () => {
 test("prose that declares an undeclared caller fails", async () => {
   const root = await fixture({
     "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller` and `nacl-other-caller`.\n",
-    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
   });
   try {
     const result = run(root);
@@ -103,13 +103,70 @@ test("prose that declares an undeclared caller fails", async () => {
 test("a wholly undeclared gate skill with sub-agent prose fails", async () => {
   const root = await fixture({
     "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
-    "nacl-demo-caller/SKILL.md": "Run the nacl-demo-gate gate before shipping.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
     "nacl-new-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
   });
   try {
     const result = run(root);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /nacl-new-gate\/SKILL\.md declares caller nacl-demo-caller/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a bare name without the tree's invocation form fails", async () => {
+  const root = await fixture({
+    "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    // Mentions the callee, but never as a call — the shape a bare substring
+    // match accepts and an invocation-form match must not.
+    "nacl-demo-caller/SKILL.md": "The nacl-demo-gate skill was removed in v2.\n",
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /never invokes its declared callee nacl-demo-gate/);
+    assert.match(result.stderr, /expected one of: \/nacl-demo-gate/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the Claude package tree requires the rewritten nacl: invocation", async () => {
+  const root = await fixture({
+    "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
+    "plugin/skills/demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    // The build rewrites `/nacl-demo-gate` to `/nacl:demo-gate`; an unrewritten
+    // caller is a package that cannot invoke its own gate.
+    "plugin/skills/demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /claude-package: plugin\/skills\/demo-caller\/SKILL\.md never invokes/);
+    assert.match(result.stderr, /expected one of: \/nacl:demo-gate/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an undeclared sub-agent clause is caught in a Codex-only tree", async () => {
+  const root = await fixture({
+    "nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    "nacl-demo-caller/SKILL.md": "Run `/nacl-demo-gate` before shipping.\n",
+    "skills-for-codex/nacl-demo-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+    "skills-for-codex/nacl-demo-caller/SKILL.md": "Run `nacl-demo-gate` first.\n",
+    // Exists only as a Codex conversion, so a root-only scan never sees it.
+    "skills-for-codex/nacl-codex-only-gate/SKILL.md": "Invoked as a sub-agent by `nacl-demo-caller`.\n",
+  });
+  try {
+    const result = run(root);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /codex-source: skills-for-codex\/nacl-codex-only-gate\/SKILL\.md declares caller nacl-demo-caller/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
