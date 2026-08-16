@@ -441,6 +441,8 @@ The NaCl Analyst Tool discovers projects through a per-user registry at `~/.nacl
 | External Entity | EXT-NN | EXT-01 | Global sequential |
 | Data Flow | DFL-NNN | DFL-001 | Global sequential |
 | Decision (provenance) | DEC-NNN | DEC-001 | Global sequential |
+| Pre-mortem | PM-NNN | PM-001 | Global sequential |
+| Risk | RISK-NNN | RISK-001 | Global sequential |
 | Screen | SCR-{PascalName} | SCR-ResultViewer | Name-based |
 | Screen State | SCRST-{Screen}-{State} | SCRST-ResultViewer-Loading | Per-screen, name-based |
 | Screen Event | SCREV-{Screen}-{Event} | SCREV-ResultViewer-OnRetry | Per-screen, name-based |
@@ -518,6 +520,32 @@ MATCH (bp:BusinessProcess)
 WITH max(toInteger(replace(bp.id, 'BP-', ''))) AS maxNum
 RETURN 'BP-' + apoc.text.lpad(toString(coalesce(maxNum, 0) + 1), 3, '0') AS nextId
 ```
+
+### Collision-safe allocation (mandatory for every global-sequential id)
+
+Read-max-then-write is not atomic. Two skill runs — parallel agents, two
+sessions, two developers on a shared graph — read the same maximum and compute
+the same next id. What happens then depends entirely on the write verb:
+
+- **`MERGE` silently joins the two runs into one node.** The second writer's
+  `SET` overwrites the first's properties, and both runs report success. This
+  is data loss with no error anywhere.
+- **`CREATE` fails loudly** on the `id IS UNIQUE` constraint that every node
+  label carries (`graph-infra/schema/*.cypher` § 1).
+
+Therefore, when allocating a **new** id:
+
+1. Compute the candidate as above.
+2. Write it with `CREATE`, never `MERGE`. `MERGE` is correct only when
+   updating a node whose id is already known (a caller-supplied id, a re-run
+   over an existing record) — never for a freshly allocated one.
+3. On a constraint violation, re-read the maximum, increment, and retry. Give
+   up after 5 attempts and ask the user for an explicit id rather than
+   silently reusing one.
+
+`nacl-sa-feature` § "Determine FR number (collision-safe allocation)" is the
+worked reference implementation, including the check across *all* labels that
+may share a namespace.
 
 ## Skill Modifier Conventions
 

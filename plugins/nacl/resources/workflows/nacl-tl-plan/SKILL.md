@@ -69,8 +69,12 @@ pilot gateway (`tl-premortem-gap`, `PREMORTEM_RESOURCE_UNAVAILABLE`), so the
 pass produces no `PM-###` ids and no `Risk` nodes. Mitigation TECH tasks are
 still written as ordinary tasks; the risk-to-task link exists only in the task
 text. Report the pass as a mandatory summary line —
-`Premortems: N run (G go / C cond / X no-go), persistence NOT_RUN`, or
+`Premortems: N run (G go / C cond / X no-go), reports under .tl/, persistence NOT_RUN`, or
 `Premortems: none (no task matched a risk criterion)`, or the halted form above.
+
+Each pre-mortem writes its full report under `.tl/` (task directory when the
+target is a single task) — on this runtime that file is the only durable
+trace, so the plan entry names its path.
 Never claim a `Premortem` or `Risk` node was written.
 
 ## External Contracts Gate

@@ -836,14 +836,21 @@ new analysis:
 - `source` ← the spec-update commit SHA (filled at Phase B commit time)
 - justifies ← every UC from Step 1 Stage 2 (`affected.ucs`)
 
+Allocate `DEC-NNN` as a global-sequential id
+(`max(toInteger(replace(d.id,'DEC-',''))) + 1`), collision-safe: `CREATE`, and
+on a uniqueness violation re-read the max and retry (up to 5) — see
+`nacl-core/SKILL.md` § Collision-safe allocation.
+
 ```cypher
 // mcp__neo4j__write-cypher — author in Phase A (uncommitted), commit in Phase B
 // Params: $decId (DEC-NNN), $decTitle, $decContext, $decChosen, $decRationale,
 //         $decAlts, $specSha, $classification (L2|L3-spec-gap), $affectedUcIds
-MERGE (d:Decision {id: $decId})
+CREATE (d:Decision {id: $decId})   // CREATE, not MERGE: a duplicate id must fail the
+                                   // uniqueness constraint, not silently overwrite (nacl-core
+                                   // SKILL.md § Collision-safe allocation)
 SET d.title = $decTitle, d.context = $decContext, d.chosen = $decChosen,
     d.rationale = $decRationale, d.alternatives_considered = $decAlts,
-    d.status = 'accepted', d.created_at = coalesce(d.created_at, datetime()),
+    d.status = 'accepted', d.created_at = datetime(),
     d.created_by = 'nacl-tl-fix', d.source = $specSha, d.level = $classification
 WITH d
 UNWIND $affectedUcIds AS x
@@ -1035,6 +1042,10 @@ A report without this line is incomplete and Step 8 is not done. There is no
 value meaning "the gate ran but produced no id": if no `PM-###` was allocated,
 the graph writes did not happen, which means the skill was not followed — go
 back to the availability clause.
+
+Both non-skipped values carry the report file the premortem wrote
+(`.tl/tasks/<TASK_ID>/premortem.md`) after the verdict — the reviewer reads the
+file, not a summary line.
 
 ## Phase B — EXECUTE (Steps 6–8, this skill / sonnet)
 
@@ -1316,7 +1327,7 @@ Root cause: [what caused it]
 Level: L0/L1/L2/L3
 Status: <PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION>
 Fix-decision: DEC-NNN[, DEC-NNN ...] | none      ← Decision(s) authored in Step 5 (none for L0/L1); mirrors the commit trailer
-Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) [— run inline (skill unavailable)] | skipped (L0/L1)   ← MANDATORY, same footing as Status:
+Premortem: PM-### — <verdict> (T tigers / P paper / E elephants) [— run inline (skill unavailable)] — <report path> | skipped (L0/L1)   ← MANDATORY, same footing as Status:
 
 Docs updated:
   [file list or "— (L0/L1, docs are current)"]

@@ -21,9 +21,10 @@ description: |
 plus the plan under assessment (a fix-plan artifact, a task file, or the plan
 already established in the calling conversation).
 
-**Outputs:** a chat report (see `## Output` below) plus graph writes (see
-`## Graph writes` below): `{verdict: go|go_conditional|no_go, premortem_id:
-"PM-###", blocking_risks: [...], mitigations: [...]}`.
+**Outputs:** a chat report (see `## Output` below), the same report as a file
+(see `## Report file` below), plus graph writes (see `## Graph writes` below):
+`{verdict: go|go_conditional|no_go, premortem_id: "PM-###", report_path:
+"<path>", blocking_risks: [...], mitigations: [...]}`.
 
 **Runs on:** `strategist` (opus). Invoked as a sub-agent by `nacl-tl-fix`,
 `nacl-tl-plan`, `nacl-tl-hotfix`, or directly by the user via
@@ -227,6 +228,33 @@ GO / GO with conditions (list them) / NO-GO with justification.
 
 ---
 
+## Report file (mandatory)
+
+Sections 1–7 are also written to disk, verbatim, as a markdown file. The graph
+holds the structured record; the file is what a human reads in a review, what
+survives a graph outage, and — on runtimes where graph persistence is
+unavailable (the Codex pilot gateway exposes no `Premortem`/`Risk` resource
+type) — the **only** durable trace the gate leaves.
+
+Path:
+
+- exactly one Task/UC target → `.tl/tasks/<TASK_ID>/premortem.md`;
+- any other scope (several targets, a plan-wide pass, an ad-hoc change) →
+  `.tl/premortems/<PM-ID>.md`, or `.tl/premortems/<YYYY-MM-DD>-<slug>.md` when
+  no `PM-###` was allocated.
+
+Header of the file, before section 1:
+
+```
+<!-- nacl-tl-premortem · PM-### | not persisted · YYYY-MM-DD · verdict: GO|GO-conditional|NO-GO -->
+```
+
+Re-running the pre-mortem over the same target overwrites the file; the graph
+keeps the earlier `Premortem` node, so history is not lost. If the workspace is
+read-only, say so in the report — do not claim the file was written.
+
+---
+
 ## Graph writes
 
 After the report above is produced:
@@ -235,11 +263,20 @@ After the report above is produced:
   `nacl-tl-fix`: read via `mcp__neo4j__read-cypher` — `MATCH (n:Premortem)
   RETURN n.id ORDER BY n.id DESC LIMIT 1`, increment (`PM-001` if none); same
   pattern via `mcp__neo4j__read-cypher` for `RISK-###`.
+- **Allocation is racy — write new ids with `CREATE`, never `MERGE`** (see
+  `nacl-core/SKILL.md` § Collision-safe allocation). Read-max-then-write is not
+  atomic: a second concurrent run computes the same `PM-###`, and `MERGE` would
+  fold both pre-mortems into one node, overwriting the first verdict with no
+  error. `CREATE` fails on the `id IS UNIQUE` constraint instead; on that
+  failure re-read the maximum, increment, and retry, up to 5 attempts, then ask
+  the user for an explicit id. The same applies to every `RISK-###`.
 - Write via `mcp__neo4j__write-cypher` (one call, parameterized):
 
 ```cypher
 // Params: $pmId, $verdict, $target, $targetIds (Task/UC ids), $risks (list of maps)
-MERGE (pm:Premortem {id:$pmId})
+// CREATE, not MERGE — a duplicate $pmId must fail the constraint, not silently
+// merge two pre-mortems into one node.
+CREATE (pm:Premortem {id:$pmId})
 SET pm.verdict=$verdict, pm.date=date(), pm.target=$target,
     pm.created_by='nacl-tl-premortem'
 WITH pm
@@ -249,9 +286,9 @@ UNWIND $targetIds AS tid
   OPTIONAL MATCH (uc:UseCase {id:tid}) FOREACH (_ IN CASE WHEN uc IS NULL THEN [] ELSE [1] END | MERGE (pm)-[:ASSESSES]->(uc))
 WITH DISTINCT pm
 UNWIND $risks AS rk
-  MERGE (r:Risk {id:rk.id})
-  ON CREATE SET r.status='open'
-  SET r.scenario=rk.scenario, r.category=rk.category,
+  CREATE (r:Risk {id:rk.id})
+  SET r.status='open',
+      r.scenario=rk.scenario, r.category=rk.category,
       r.classification=rk.classification, r.urgency=rk.urgency,
       r.detection=rk.detection, r.mitigation=rk.mitigation
   MERGE (pm)-[:FOUND]->(r)

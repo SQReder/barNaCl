@@ -158,9 +158,11 @@ Verdict handling:
   rationale (`Risk.status='accepted'`).
 
 **Report — mandatory field.** The Step 9 report carries
-`Premortem: PM-### — <verdict> (T tigers)` — this hotfix path has no
-`skipped` value, because the gate always runs. A report without a `PM-###`
-means no graph write happened and the skill was not followed.
+`Premortem: PM-### — <verdict> (T tigers) — <report path>` — this hotfix path
+has no `skipped` value, because the gate always runs. A report without a
+`PM-###` means no graph write happened and the skill was not followed; the
+report path is the file the premortem wrote (`.tl/premortems/<PM-ID>.md` for a
+free-text hotfix target).
 
 This step is exempt from `--yes` (it is a safety prompt, not a convenience
 prompt) only when the verdict is `no_go`; `go`/`go_conditional` do not prompt.
@@ -702,7 +704,7 @@ Git:
   PR: #{number} (auto-merge: {enabled | DISABLED — non-PASS override})
   Commit: {hash}
   Target: {main_branch}
-  Premortem: PM-### — {verdict} ({T} tigers)   ← MANDATORY; the gate always runs
+  Premortem: PM-### — {verdict} ({T} tigers) — {report path}   ← MANDATORY; the gate always runs
 
 Validation:
   Baseline (main) failures: {N}

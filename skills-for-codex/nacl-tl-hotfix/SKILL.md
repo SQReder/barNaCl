@@ -115,9 +115,10 @@ Verdict handling:
 pilot gateway (`tl-premortem-gap`, `PREMORTEM_RESOURCE_UNAVAILABLE`), so the
 gate produces no `PM-###` id. Carry the verdict and Tiger count inline in the
 Step 8 report as a mandatory line —
-`Premortem: <verdict> (T tigers), persistence NOT_RUN` — with no `skipped`
-value, because the gate always runs. Never claim a `Premortem` or `Risk` node
-was written.
+`Premortem: <verdict> (T tigers), report <path>, persistence NOT_RUN` — with
+no `skipped` value, because the gate always runs. Never claim a `Premortem` or
+`Risk` node was written. `<path>` is the report file the pre-mortem writes
+under `.tl/`; on this runtime it is the only durable trace of the gate.
 
 ### Step 4: Apply Spec-First Fix
 
@@ -164,7 +165,7 @@ confirmed. If restoration conflicts, stop and report the conflict details.
 Return:
 
 - defect and impact;
-- `Premortem: <verdict> (T tigers), persistence NOT_RUN` — mandatory, the gate
+- `Premortem: <verdict> (T tigers), report <path>, persistence NOT_RUN` — mandatory, the gate
   always runs;
 - hotfix branch and files changed;
 - regression test evidence;

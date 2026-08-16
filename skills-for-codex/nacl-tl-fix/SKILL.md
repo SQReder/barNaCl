@@ -443,6 +443,11 @@ gate produces no `PM-###` id. Carry the verdict and risk counts inline in the
 Step 8 report instead, with persistence marked `NOT_RUN`. Never claim a
 `Premortem` or `Risk` node was written.
 
+The pre-mortem writes its full report to `.tl/tasks/<TASK_ID>/premortem.md`
+(or `.tl/premortems/` when the target is not a single task) — on this runtime
+that file is the only durable trace of the gate, so name its path in the
+report.
+
 ### Step 6: APPLY FIX
 
 For L0, apply only the environment/config/migration repair and skip the code TDD
@@ -541,7 +546,7 @@ Root cause: ...
 Level: L0/L1/L2/L3
 Fix outcome: PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION
 Status: VERIFIED | FAILED | PARTIALLY_VERIFIED | BLOCKED | NOT_RUN | UNVERIFIED
-Premortem: <verdict> (T tigers / P paper / E elephants), persistence NOT_RUN | skipped (L0/L1)   # mandatory field
+Premortem: <verdict> (T tigers / P paper / E elephants), report <path>, persistence NOT_RUN | skipped (L0/L1)   # mandatory field
 
 Graph triage:
   Status: ...

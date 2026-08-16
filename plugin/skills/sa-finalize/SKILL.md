@@ -278,7 +278,9 @@ concerns. Present to the user before writing; never delete the legacy node
 ```cypher
 // mcp__neo4j__write-cypher  (per legacy ADR, after user confirms the JUSTIFIES target)
 MATCH (rq:Requirement {id: $adrId, type:'adr'})
-MERGE (d:Decision {id: $decId})
+CREATE (d:Decision {id: $decId})   // CREATE, not MERGE: a duplicate id must fail the
+                                   // uniqueness constraint, not silently overwrite (nacl-core
+                                   // SKILL.md § Collision-safe allocation)
 SET d.title = rq.description, d.context = rq.context,
     d.chosen = rq.decision, d.rationale = coalesce(rq.decision,'') + ' — ' + coalesce(rq.consequences,''),
     d.alternatives_considered = CASE WHEN rq.alternatives IS NULL THEN [] ELSE [rq.alternatives] END,
@@ -314,7 +316,9 @@ For a recoverable FR, write the Decision and wire it to the FR's own scope:
 ```cypher
 // mcp__neo4j__write-cypher  (per FR; $rationale extracted from md/description; $decId = next DEC-NNN)
 MATCH (fr:FeatureRequest {id: $frId})
-MERGE (d:Decision {id: $decId})
+CREATE (d:Decision {id: $decId})   // CREATE, not MERGE: a duplicate id must fail the
+                                   // uniqueness constraint, not silently overwrite (nacl-core
+                                   // SKILL.md § Collision-safe allocation)
 SET d.title = coalesce(fr.title, $frId), d.chosen = $chosen,
     d.rationale = $rationale,                              // REQUIRED, non-empty, from project's own records
     d.context = $context, d.alternatives_considered = [],
@@ -348,14 +352,18 @@ MATCH (sr:SystemRole) RETURN count(sr) AS role_count, collect({id:sr.id, name:sr
 #### Create missing Decision nodes (with JUSTIFIES)
 
 For each detected decision not yet in the graph, allocate `DEC-NNN`
-(`max(toInteger(replace(d.id,'DEC-',''))) + 1`) and write with
+(`max(toInteger(replace(d.id,'DEC-',''))) + 1`; collision-safe per
+`${CLAUDE_PLUGIN_ROOT}/nacl-core/SKILL.md` § Collision-safe allocation — `CREATE`, retry on a
+uniqueness violation) and write with
 `mcp__neo4j__write-cypher`, linking it to every artifact it shaped:
 
 ```cypher
-MERGE (d:Decision {id: $decId})
+CREATE (d:Decision {id: $decId})   // CREATE, not MERGE: a duplicate id must fail the
+                                   // uniqueness constraint, not silently overwrite (nacl-core
+                                   // SKILL.md § Collision-safe allocation)
 SET d.title = $title, d.chosen = $chosen, d.rationale = $rationale,
     d.context = $context, d.alternatives_considered = $alternatives,
-    d.status = 'accepted', d.created_at = coalesce(d.created_at, datetime()),
+    d.status = 'accepted', d.created_at = datetime(),
     d.created_by = 'nacl-sa-finalize', d.source = 'finalize', d.level = 'architecture'
 WITH d
 UNWIND $justifiesIds AS x

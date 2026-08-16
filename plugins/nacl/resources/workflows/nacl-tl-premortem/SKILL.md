@@ -131,6 +131,20 @@ what happens to data on rollback — irreversibility without explicit
 justification blocks `go`; (6) a pre-flight checklist of concrete,
 checkable actions; (7) the verdict with justification.
 
+## Report file (mandatory)
+
+Write sections (1)-(7) verbatim to a markdown file as well as to the chat:
+`.tl/tasks/<TASK_ID>/premortem.md` when the assessment targets exactly one
+Task or UseCase, otherwise `.tl/premortems/<YYYY-MM-DD>-<slug>.md`. Open the
+file with an HTML comment carrying the date and verdict.
+
+On this runtime the file is the **only** durable trace of the gate — graph
+persistence is unavailable (see `Persisting the assessment`), so an assessment
+that exists only in the chat transcript disappears the moment the session ends.
+Re-running over the same target overwrites the file. If the workspace is not
+writable, report the file `Status: NOT_RUN` with the reason; never claim a file
+was written.
+
 Close every report with the top-level `Status:` line from the TL Codex
 contract alongside the verdict — e.g. `Status: VERIFIED, verdict: go_conditional`
 when the assessment ran to completion, or `Status: BLOCKED` when the graph
@@ -178,6 +192,8 @@ current pilot gateway.
   scenarios.
 - Generate, classify, and report failure scenarios and a verdict.
 - Record a user override with its required rationale in the chat report.
+- Write the pre-mortem report file described in `Report file` when the
+  workspace is writable.
 
 ### Must Not Do
 
@@ -199,6 +215,8 @@ current pilot gateway.
   unavailable through the pilot gateway (`tl-premortem-gap`,
   `PREMORTEM_RESOURCE_UNAVAILABLE`) — not a capability check, always skip
   it and report `NOT_RUN`.
+- Writing the report file requires a writable workspace; without one report
+  the file step `NOT_RUN` and state that the assessment has no durable trace.
 - A second automatic `no_go` re-plan requires the first pre-mortem's
   blocking Tigers as explicit input.
 
@@ -229,6 +247,8 @@ current pilot gateway.
   the mandatory-rationale user override.
 - Risk register, per-Tiger detail, rollback plan, and pre-flight checklist
   output shape.
+- The mandatory report file, which on this runtime replaces graph persistence
+  as the only durable record.
 
 ### Removed Claude Mechanics
 

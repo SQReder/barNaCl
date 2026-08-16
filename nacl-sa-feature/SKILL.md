@@ -789,7 +789,10 @@ scope the user already confirmed in Phase 1–2 — this is a one-sentence
 `rationale`, not new work. `nacl-sa-validate` L9.1 refuses to pass an active
 FeatureRequest with no linked Decision, so this step is mandatory, not optional.
 
-Allocate `DEC-NNN` like any global-sequential id (`max(toInteger(replace(d.id,'DEC-',''))) + 1`).
+Allocate `DEC-NNN` like any global-sequential id
+(`max(toInteger(replace(d.id,'DEC-',''))) + 1`) — collision-safe: write with
+`CREATE`, and on a uniqueness violation re-read the max and retry (up to 5),
+per `nacl-core/SKILL.md` § Collision-safe allocation.
 
 ```cypher
 // mcp__neo4j__write-cypher
@@ -802,14 +805,16 @@ Allocate `DEC-NNN` like any global-sequential id (`max(toInteger(replace(d.id,'D
 //   $decContext   -- the forces (default "")
 //   $decAlts      -- alternatives_considered (default [])
 //   $frId, $newUcIds, $modifiedUcIds, $affectedEntityIds, $affectedModuleIds
-MERGE (d:Decision {id: $decId})
+CREATE (d:Decision {id: $decId})   // CREATE, not MERGE: a duplicate id must fail the
+                                   // uniqueness constraint, not silently overwrite (nacl-core
+                                   // SKILL.md § Collision-safe allocation)
 SET d.title                  = $decTitle,
     d.chosen                 = $decChosen,
     d.rationale              = $decRationale,
     d.context                = $decContext,
     d.alternatives_considered = $decAlts,
     d.status                 = 'accepted',
-    d.created_at             = coalesce(d.created_at, datetime()),
+    d.created_at             = datetime(),
     d.created_by             = 'nacl-sa-feature',
     d.source                 = $frId,
     d.level                  = 'feature'

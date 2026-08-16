@@ -1036,7 +1036,9 @@ decoration: `Premortems: N run (G go / C cond / X no-go)`, or
 `Premortems: none (no task matched a risk criterion)`, or the HALTED form
 above. Every run that produced a verdict carries its `PM-###`; a pass that
 reports verdicts without ids did not write to the graph and did not follow the
-skill.
+skill. Each premortem also leaves its report at
+`.tl/tasks/<TASK_ID>/premortem.md` — reference it in the task's plan entry so a
+reviewer reaches the reasoning, not just the verdict.
 
 ---
 
