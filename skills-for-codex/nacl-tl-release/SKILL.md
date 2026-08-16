@@ -18,7 +18,13 @@ state changes.
 
 1. Resolve release scope, target environment, branch, version, and upstream task
    evidence.
-2. Check verification, QA, sync, deploy, and regression evidence.
+2. Check verification, QA, sync, deploy, and regression evidence. This step
+   evaluates conditions #1 and #2 explicitly — per task, the sync verdict for
+   every UC with `actor != SYSTEM`, and the QA aggregate excluding
+   `PROD_GOLDEN_PATH` (owned by condition #5) — and runs `/nacl-sa-validate
+   full` for conditions #4 and #7, reading its overall verification status and
+   its `L8` findings. Run all four before any irreversible action; an overall
+   status carrying an `incomplete` qualifier is `UNVERIFIED`, not a pass.
 3. Present the release plan, risks, and production-impacting commands.
 4. Stop for confirmation before tagging, pushing, deploying, or updating
    external trackers.
@@ -122,12 +128,19 @@ Read `deploy.production.deploys_from` (`merge` | `tag`; default `merge` when
 absent). It decides WHEN production can be verified, and it is never inferred
 from the free-text `deploy.production.trigger` description.
 
-- `merge` — production deploys when the main branch moves. The health probe
-  and the golden-path walk that feeds condition #5 run after the merge and
-  before the tag. The walk records the deployed commit; the tagging step then
-  asserts that the commit being tagged is that same commit, and refuses with
-  `missing-prod-golden-path` when it is not — otherwise the run would ship a
-  tag whose build nobody walked.
+- `merge` — production deploys when the main branch moves. The post-merge CI
+  wait must **require** an actual run here, for the same reason the post-tag
+  wait does in `tag` topology: that run is the deployment trigger, so "no
+  pipeline" or "no run within the grace window" means nothing was deployed, and
+  the probe and walk that follow would measure the previous release while
+  recording the new commit as the deployed one. The health probe and the
+  golden-path walk that feeds condition #5 then run after the merge and before
+  the tag. The walk records the deployed commit; the tagging step asserts that
+  the commit being tagged is that same commit **before pushing the tag**, and
+  refuses with `missing-prod-golden-path` when it is not — otherwise the run
+  ships an immutable tag whose build nobody walked and the refusal arrives too
+  late to prevent anything. The graph-staleness check runs on the same side of
+  the push, for the same reason.
 - `tag` — production deploys only from a pushed `v*` tag. Before the tag
   exists nothing new is deployed: a health probe there measures the previous
   release, and demanding `PROD_GOLDEN_PATH` there makes condition #5
@@ -158,7 +171,17 @@ release resumes instead of restarting. Three rules make that safe:
    record. Resuming a finished record silently re-releases it.
 2. **A failed production verification resumes at the version-bump phase with
    a strictly greater version**, never at the tagging phase — the published
-   tag is immutable.
+   tag is immutable. Retire the failed record as part of taking that
+   transition: archive it and reset the production and tag phases to pending,
+   leaving the health phase untouched — that transition only exists in `tag`
+   topology, where health is legitimately deferred to the tag, and a pending
+   health phase would route the resume into a merge-topology step. Left as
+   failed, the record re-triggers the same transition on every
+   subsequent resume, minting version after version and never reaching the
+   verification it defers. Likewise, a resumed run whose record carries no
+   graph baseline must refuse rather than capture one mid-run: a baseline taken
+   after the interrupted run already acted is diffed against itself, and the
+   staleness condition can never fire.
 3. **The `deferred_to_tag` sentinel has two lifetimes.** For the health
    phase it means complete permanently in `tag` topology (the pre-tag probe
    must never run there). For the production phase it means complete **only

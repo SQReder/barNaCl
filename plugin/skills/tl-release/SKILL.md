@@ -492,11 +492,14 @@ deploys from `tag`. Neither topology runs both, and neither runs neither.
      — if direct-mode bypasses Step 1 entirely — over the UCs
      associated with commits since the last tag (`gh pr list --state
      merged --base {main_branch}` since `git describe --tags --abbrev=0`).
-   - After the gate, **complete items 3–5 below first**, then jump to Step 3
+   - After the gate, **complete items 3–6 below first**, then jump to Step 3
      (verify production deployment). Items 3–5 establish the resume mode and
      capture `graph.baseline`; jumping straight to Step 3 leaves the baseline
      unwritten and Step 7 halts with `graph-baseline-missing` at the end of an
-     otherwise-clean release.
+     otherwise-clean release. Item 6 is where conditions #4 and #7 are
+     evaluated, and direct strategy is the mode with the *least* other
+     scrutiny — skipping it here would put two Strict-Only gates back to never
+     executing, exactly where they are needed most.
 
 3. Check for existing `.tl/release-status.json`:
    - If it exists and **every** section is `"done"` (or `"failed"`) → the file
@@ -528,14 +531,43 @@ deploys from `tag`. Neither topology runs both, and neither runs neither.
    This is the reading Step 7 diffs against, and it is captured **in this run**:
    the gate asks "did anything write to the graph while the release was in
    flight", so a baseline from an earlier release would answer a different
-   question. In RESUME MODE keep the baseline the interrupted run wrote; if the
-   state file has none, re-capture here and note it in the report — a run whose
-   baseline predates its own start cannot prove freshness.
+   question. In RESUME MODE keep the baseline the interrupted run wrote. If the
+   state file has none, do **not** capture one here: a baseline taken mid-run is
+   taken after whatever the interrupted run already did, so Step 7 would diff
+   that snapshot against itself and condition #3 could never fire. Refuse with
+   `Status: BLOCKED (graph-baseline-missing)` and offer the two honest exits —
+   archive the state file and run fresh from Step 0 (which captures a real
+   baseline), or file a signed exception covering `graph-stale`. A fabricated
+   baseline is worse than a missing one: the missing one halts, the fabricated
+   one passes.
 
 5. Ensure we're on the base branch or can switch to it:
    ```bash
    git fetch origin {main_branch}
    ```
+
+6. **Evaluate block conditions #4 and #7 — run `/nacl:sa-validate full`.** This
+   is the step those two gates are evaluated in; without it they are prose that
+   never executes. It belongs here because both read model-wide graph state that
+   merging code cannot change, and a release that will refuse on a CRITICAL
+   should refuse before it merges anything. Read two things off the report:
+
+   - The `**Overall status:**` header field. `FAIL` — that skill's token for
+     "one or more CRITICALs" — is condition #4:
+     `RELEASE HALTED — UNVERIFIED (sa-validate-critical)`.
+   - The `L8` findings. Any node carrying `review_status='stale'` is condition
+     #7: `RELEASE HALTED — UNVERIFIED (stale-downstream)`. When both fire,
+     prefer the `stale-downstream` headline (see the note under the block
+     conditions) — it names the remedy.
+
+   An `(incomplete: N checks skipped)` suffix on the overall status is **not a
+   pass**: a skipped check is unverified, not clean, so a `PASS (incomplete: …)`
+   whose skipped check is L8 proves nothing about condition #7. List the skipped
+   checks in the report and treat the gate as `UNVERIFIED` unless a signed
+   exception covers it.
+
+   Re-run this on resume rather than trusting an earlier run's verdict — the
+   graph can move between sessions, and the check is read-only and cheap.
 
 ---
 
@@ -562,8 +594,16 @@ gh pr view 45 --json number,title,headRefName,mergeable,reviews,statusCheckRollu
 ```
 
 **If no PRs found:** tag-only mode — code was merged manually or via direct
-strategy. Skip the remainder of Step 1 and Steps 2–3a (there is nothing to merge
-and no merge to wait for), then:
+strategy. Skip the remainder of Step 1, the **merge action** of Step 2, and
+Step 3a (there is nothing to merge and no merge to wait for). Step 2's gates
+still run, exactly as in direct strategy: the type-aware graph-proof gate, the
+upstream-evidence gate (conditions #1 and #2), and the open-blocking-Tiger
+check. Skipping Step 2 wholesale would skip all three, and "the release had no
+open PRs" is not evidence that its UCs were verified — it is the mode with the
+*least* pre-merge scrutiny, not the most. Run the gates over the UCs associated
+with commits since the last tag (`gh pr list --state merged --base
+{main_branch}` since `git describe --tags --abbrev=0`), the same candidate list
+the direct-strategy carve-out uses. Then:
 
 - `deploys_from: merge` — main already moved and production already deployed, so
   **Step 3b and Step 3c still run**, then continue to Step 4. Skipping them
@@ -642,6 +682,26 @@ specUpdateCommitPresent:<a spec-update commit is in the PR>, sourceMatchedDecisi
 > The Task-node HALT (1a) applies to feature PRs only. PRs with **no `Fix-level:` trailer**
 > (older fixes predating trailer support) fall back to SHA-match
 > (`MATCH (d:Decision) WHERE d.source IN [<PR commit SHAs>]`) inside the classifier.
+
+**Upstream-evidence gate (block conditions #1 and #2).** This is the step those
+two conditions are evaluated in; without it they are prose that never executes.
+It runs before the merge plan is presented, for the same reason as the
+graph-proof gate above — merging is the first irreversible action in the run.
+For every task in the candidate list, read `.tl/tasks/<TASK_ID>/status.json`:
+
+- **Condition #1 — `tl-sync` (W2).** For every UC with `actor != SYSTEM`,
+  `phases.sync` must be `done` with `sync_verdict: "PASS"`. Missing phase,
+  `sync_verdict: "FAIL"`, or no wire evidence at all →
+  `RELEASE HALTED — UNVERIFIED (upstream-sync-unverified)`. A `SYSTEM`-actor UC
+  has no wire to synchronize and is exempt by construction, not by waiver.
+- **Condition #2 — `tl-qa` (W3).** Read `qa_aggregate_status`. Anything other
+  than `VERIFIED` → `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)`,
+  with two carve-outs. `qa_stages.prod_golden_path` is excluded from this gate
+  entirely — it cannot run before the deploy, and gate #5 owns it at Step 3c /
+  6.5 — so a `NOT_RUN` there never contributes to this refusal. And a fix-only
+  release produces no aggregate at all: read its absence as `UNVERIFIED` only
+  when the release contains a feature PR, otherwise prove verification through
+  the fix pipeline's own artifacts per "Condition #2 is type-aware" above.
 
 **Open blocking-Tiger check (premortem gate).** For the tasks in this release, run
 BOTH queries — either one returning a row means an open blocking Tiger is still
@@ -764,6 +824,31 @@ bash ${CLAUDE_PLUGIN_ROOT}/nacl-core/scripts/wait-for-ci.sh watch --branch {main
 # exit 0 + CI_OK | NO_CI (no .github/workflows → warn) | NO_RUN (none within grace → warn & continue)
 # exit 1 + CI_FAILED → do NOT proceed to tagging; surface the failure block below
 ```
+
+**In `merge` topology, add `--require-run`** whenever `deploy.production.url` is
+configured — that is, whenever 3b and 3c are going to run:
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/nacl-core/scripts/wait-for-ci.sh watch --branch {main_branch} --since "$merge_iso" \
+  --timeout "${ci_timeout:-600}" --require-run
+# NO_CI / NO_RUN now exit 1 as NO_CI_REQUIRED / NO_RUN_REQUIRED
+```
+Here the CI run **is** the deployment trigger, so "no run appeared" means nothing
+was deployed — the same catastrophe `--require-run` was added to Step 6.5 to
+prevent, one topology over. Without it, 3b probes the *previous* release and 3c
+records `git rev-parse {main_branch}` as `production.deployed_sha` for a build
+that was never shipped: a golden path walked against the old deployment, filed
+as evidence for the new one. Halt with `RELEASE HALTED — UNVERIFIED
+(missing-prod-golden-path)` — the existing token, not a new one: nothing was
+deployed, so no golden path over the new build is possible, which is exactly
+what that token already means. Resolution options are the same as for the
+health failure below.
+
+In `tag` topology 3a proves only that main's tests are green — the deploy comes
+later, from the tag — so warn-and-continue stays correct there and
+`--require-run` moves to Step 6.5. A `merge`-topology project with no production
+URL is already governed by the `no-production-url-without-exception` refusal in
+3b; when a signed exception covers it, 3b/3c do not run and `--require-run` is
+not required either.
 
 If CI **FAILS**:
 ```bash
@@ -969,9 +1054,44 @@ Compare the two dates:
 
 ### Step 6: CREATE GIT TAG
 
+Create the tag locally first, assert against it, and push only after both
+assertions below pass. The push is the point of no return: a published tag is
+never deleted or moved (see the topology section), so every check that could
+refuse the release must run on the near side of it. A local tag, by contrast,
+is free to delete — `git tag -d v1.3.0` — and re-create.
+
 ```bash
 git tag -a v1.3.0 -m "Release v1.3.0 — Analytics Funnel Dashboard"
 tag_sha=$(git rev-parse v1.3.0^{commit})
+```
+
+**Pre-push assertion 1 — the verified build is the build being tagged**
+(`deploys_from: merge` only; in `tag` topology nothing is deployed yet and
+Step 6.5 owns this):
+
+```
+production.deployed_sha == tag_sha  → proceed to assertion 2
+production.deployed_sha != tag_sha  → HALT: RELEASE HALTED — UNVERIFIED
+                                      (missing-prod-golden-path)
+```
+
+A mismatch means main moved between the golden-path walk and the tag: the
+verified build is not the build being released. Delete the local tag and re-run
+Step 3c against the new head rather than tagging evidence that belongs to
+another commit. Asserting this *after* the push would leave a published,
+undeletable tag on an unverified build — the halt would be honest and the damage
+already done.
+
+**Pre-push assertion 2 — the graph is not stale.** Run the same live
+node-count / label-histogram / rel-type-histogram capture that Step 7's
+pre-flight runs, and diff it against `graph.baseline`. Any delta is
+`RELEASE HALTED — UNVERIFIED (graph-stale)` here, before the push. Step 7 still
+runs its own check — it must, because it is the step that writes to the graph —
+but a release that is going to refuse for staleness should refuse while the tag
+is still local. Without this, condition #3 could only ever fire after the
+release was already published.
+
+```bash
 tag_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)   # captured before the push
 git push origin v1.3.0
 ```
@@ -988,18 +1108,9 @@ has no `tag_iso` variable to read. A `--since` that falls back to empty selects
 the newest run on the ref regardless of age, which is how a resumed release
 "verifies" a deploy from the previous version.
 
-In `deploys_from: merge` topology, also stamp the version onto the verification
-Step 3c already recorded, after asserting the SHAs agree:
-
-```
-production.deployed_sha == tag_sha  → set production.version = "v1.3.0"
-production.deployed_sha != tag_sha  → HALT: RELEASE HALTED — UNVERIFIED
-                                      (missing-prod-golden-path)
-```
-
-A mismatch means main moved between the golden-path walk and the tag: the
-verified build is not the build being released. Re-run Step 3c against the new
-head rather than tagging evidence that belongs to another commit.
+In `deploys_from: merge` topology, stamp the version onto the verification
+Step 3c already recorded — `production.version = "v1.3.0"` — now that pre-push
+assertion 1 has proved the two refer to the same commit.
 
 ---
 
@@ -1074,6 +1185,20 @@ Step 8 GitHub release, Step 9 `VERIFIED`) may run until this step passes.
   is why "resume from the first incomplete step" alone is not the whole rule:
   `version` and `tag` are both `"done"` for the failed attempt, so a naive scan
   would land on Step 6.5 and re-verify the same dead tag forever.
+- **On taking that transition, retire the failed record before doing anything
+  else.** Move the `production` block into `failed_attempts[]` — keeping its
+  `version`, `reason`, and `deployed_sha` for the report — and reset
+  `production` and `tag` to `"pending"`. Leave `health` exactly as it is:
+  Step 6.5 only runs in `tag` topology, where `health` is legitimately
+  `deferred_to_tag`, and the resumption scan maps a non-`"done"` `health` to
+  Step 3b — a **merge-topology** step. Resetting it to `"pending"` would
+  therefore send a `tag`-topology re-run into a step it must never execute.
+  Step 6.5 re-verifies health for the new tag anyway. Otherwise the new attempt
+  carries the dead attempt's `production.status: "failed"` all the way to its
+  own Step 6.5, and a run interrupted anywhere before that point resumes into
+  this same override a second time: another version, then another, never
+  reaching the verification it keeps deferring. The override fires once per
+  failed tag, not once per resume.
 
 ---
 
@@ -1254,9 +1379,15 @@ On start, if `.tl/release-status.json` exists:
    ```
    every section "done"        → not a resume at all: archive the file per
                                  Step 0 item 3 and run fresh
-   production.status "failed"  → resume from Step 4 with a NEW version
-                                 (version/tag are "done" for the dead attempt;
-                                  never re-verify or re-push a failed tag)
+   production.status "failed"  → retire the failed attempt (move `production`
+                                 to failed_attempts[]; reset production and tag
+                                 to "pending"; leave health alone), then resume
+                                 from Step 4
+                                 with a NEW version (version/tag are "done" for
+                                 the dead attempt; never re-verify or re-push a
+                                 failed tag — and never leave the record set to
+                                 "failed", or the next resume takes this same
+                                 branch again)
    ```
 3. Otherwise find the first incomplete step:
    ```
