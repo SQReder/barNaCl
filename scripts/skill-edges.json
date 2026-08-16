@@ -1,0 +1,10 @@
+{
+  "comment": "Declared skill-to-skill invocation edges. check-skill-edges.mjs verifies each edge is reciprocal in every tree that ships both skills: the callee names its callers and every caller names the callee. A caller that stops mentioning its callee is a silently dead gate, which is what this file exists to prevent.",
+  "edges": [
+    {
+      "callee": "nacl-tl-premortem",
+      "callers": ["nacl-tl-fix", "nacl-tl-plan", "nacl-tl-hotfix"],
+      "reason": "pre-mortem gate before implementation, planning sign-off, and production hotfixes"
+    }
+  ]
+}

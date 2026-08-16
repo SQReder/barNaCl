@@ -41,6 +41,7 @@ case ${1:-} in
       tests/codex-plugin/scripts/nacl-workflow-integration.test.mjs
       tests/codex-plugin/scripts/neo4j-image-fixture.test.mjs
       tests/codex-plugin/scripts/plugin-docs.test.mjs
+      tests/codex-plugin/scripts/skill-edges.test.mjs
       tests/codex-plugin/scripts/validate-codex-skills.test.mjs
     )
     node --test "${node_tests[@]}"
@@ -93,6 +94,9 @@ case ${1:-} in
     ;;
   test:plugin-docs)
     exec node scripts/check-plugin-docs.mjs
+    ;;
+  test:skill-edges)
+    exec node scripts/check-skill-edges.mjs
     ;;
   test:cli-legacy)
     exec bash tests/codex-plugin/scripts/legacy-installer-isolated.test.sh

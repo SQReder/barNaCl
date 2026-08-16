@@ -67,6 +67,9 @@ jobs:
       - name: Enforce Wave 8 plugin documentation contracts
         run: bash scripts/codex-plugin-ci.sh test:plugin-docs
 
+      - name: Enforce reciprocal skill invocation edges
+        run: bash scripts/codex-plugin-ci.sh test:skill-edges
+
       - name: Run deterministic local graph gateway and lifecycle tests
         run: bash scripts/codex-plugin-ci.sh test:graph-unit
 

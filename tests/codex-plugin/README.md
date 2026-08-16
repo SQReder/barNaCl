@@ -12,6 +12,7 @@ bash scripts/codex-plugin-ci.sh test:plugin-manifest
 bash scripts/codex-plugin-ci.sh test:plugin-spike
 bash scripts/codex-plugin-ci.sh test:plugin-package
 bash scripts/codex-plugin-ci.sh test:plugin-closure
+bash scripts/codex-plugin-ci.sh test:skill-edges
 bash scripts/codex-plugin-ci.sh test:cli-legacy
 output_file=$(mktemp)
 trap 'rm -f "$output_file"' EXIT
@@ -58,7 +59,16 @@ developer-specific paths, and secret-like material. `Source Claude skill
 path:` provenance remains closure-checked but is counted separately from
 active references; intentionally unbundled upstream comparisons must use an
 explicit `source-only:` annotation. Synthetic missing inline and command
-targets must fail. `test:cli-legacy` runs the unchanged user symlink installer
+targets must fail.
+
+`test:skill-edges` enforces the invocation edges declared in
+`scripts/skill-edges.json`: in every tree that ships both skills, the callee
+must name its callers and each caller must name the callee. A one-directional
+reference — a gate skill that lists callers which never invoke it — fails.
+Any `Invoked as a sub-agent by` clause in a Claude source skill must already
+appear in the declared edge list.
+
+`test:cli-legacy` runs the unchanged user symlink installer
 twice in an isolated `HOME`, proving 60 created links and an idempotent 60-link
 repeat. It also proves legacy-only, double-install, and neither diagnostics.
 The fallback regression invokes the helper through the actual user symlink
