@@ -158,25 +158,31 @@ Conditions + condition #2 type-awareness + HEALTH_ONLY vs PROD_GOLDEN_PATH).
 1. Upstream `tl-sync` `UNVERIFIED` (W2 wire-evidence missing).
 2. `tl-qa` aggregate `UNVERIFIED` (W3 mandatory-stage floor) — type-aware: a
    fix-only release proves verification by accepted `Decision` + regression
-   evidence instead.
+   evidence instead. `PROD_GOLDEN_PATH` is excluded from this trigger; it is
+   proven by #5 against the deployed build.
 3. Live graph vs snapshot mismatch (node-count delta > 0, label-histogram
    delta, or rel-type-histogram delta).
 4. `/nacl-sa-validate full` reports `FAIL` with ≥1 CRITICAL finding.
 5. Missing PROD_GOLDEN_PATH evidence on a UC where the matrix marks it
-   mandatory — evaluated after the tag in `deploys_from: tag` topology, where
-   nothing is deployed until the tag exists.
+   mandatory. The evidence is **produced by the release run** after the
+   deployment exists — Step 3c in `deploys_from: merge`, Step 6.5 in
+   `deploys_from: tag` — and recorded under `production.golden_path` in
+   `.tl/release-status.json`, bound to `production.deployed_sha`. The pre-merge
+   `tl-qa` aggregate cannot satisfy this gate: it is written before the deploy
+   and carries no version or SHA, so reading it is vacuous when stale and
+   unsatisfiable when `NOT_RUN`.
 6. PR/CI skipped without `project_kind: prototype` AND a signed exception
    with `affected_gates: [skipped-pr]` or `[skipped-ci]`.
 7. Stale downstream of an unreviewed change (`/nacl-sa-validate full` L8).
 
-**SKILL.md text (verbatim).** Quoting `nacl-tl-release/SKILL.md:175`:
+**SKILL.md text (verbatim).** Quoting `nacl-tl-release/SKILL.md:216`:
 > "| 3 | **Graph staleness detected** — snapshot vs live mismatch on the
 > project's Neo4j instance. **Baseline MUST come from a live capture; never
 > from a stale `.cypher` export.** … Any node-count delta > 0 OR any label
 > histogram delta OR any rel-type histogram delta = STALE. | `RELEASE
 > HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |"
 
-And `nacl-tl-release/SKILL.md:177-178`:
+And `nacl-tl-release/SKILL.md:218-219`:
 > "| 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from
 > `/health` is `HEALTH_ONLY` evidence and is **never product-readiness
 > evidence**. … | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)`

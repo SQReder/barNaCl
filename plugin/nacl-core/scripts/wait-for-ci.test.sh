@@ -40,6 +40,10 @@ got=$(printf '%s' "$RUNS" | bash "$W" select --since "2026-06-01T10:30:00Z")
 out=$(bash "$W" watch --branch main --workflows-dir /nonexistent/wf 2>&1); code=$?
 { [ "$code" = 0 ] && [[ "$out" == NO_CI* ]]; } && ok || bad "watch NO_CI -> code=$code out=$out"
 
+# watch --require-run: an absent pipeline is a failure, not a warning
+out=$(bash "$W" watch --branch main --workflows-dir /nonexistent/wf --require-run 2>&1); code=$?
+{ [ "$code" = 1 ] && [[ "$out" == NO_CI_REQUIRED* ]]; } && ok || bad "watch NO_CI_REQUIRED -> code=$code out=$out"
+
 # --- stub gh on PATH for watch happy/fail paths ---
 STUB="$(mktemp -d)"; WFDIR="$(mktemp -d)/wf"; mkdir -p "$WFDIR"
 make_gh() { # $1 = watch exit code
@@ -62,6 +66,20 @@ out=$(PATH="$STUB:$PATH" bash "$W" watch --branch main --workflows-dir "$WFDIR" 
 make_gh 1
 out=$(PATH="$STUB:$PATH" bash "$W" watch --branch main --workflows-dir "$WFDIR" --no-run-grace 0 2>&1); code=$?
 { [ "$code" = 1 ] && [[ "$out" == *CI_FAILED* ]]; } && ok || bad "watch CI_FAILED -> code=$code out=$out"
+
+# watch --require-run with a pipeline present but no run started: NO_RUN becomes a failure
+cat > "$STUB/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "run list") echo '[]' ;;
+  *) exit 0 ;;
+esac
+EOF
+chmod +x "$STUB/gh"
+out=$(PATH="$STUB:$PATH" bash "$W" watch --branch v1.3.0 --workflows-dir "$WFDIR" --no-run-grace 0 2>&1); code=$?
+{ [ "$code" = 0 ] && [[ "$out" == NO_RUN:* ]]; } && ok || bad "watch NO_RUN (warn) -> code=$code out=$out"
+out=$(PATH="$STUB:$PATH" bash "$W" watch --branch v1.3.0 --workflows-dir "$WFDIR" --no-run-grace 0 --require-run 2>&1); code=$?
+{ [ "$code" = 1 ] && [[ "$out" == NO_RUN_REQUIRED* ]]; } && ok || bad "watch NO_RUN_REQUIRED -> code=$code out=$out"
 
 rm -rf "$STUB" "$WFDIR"
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

@@ -10,9 +10,15 @@
 # Subcommands:
 #   select  [--since <iso>]                 < runs.json   -> prints the chosen run's databaseId (or empty)
 #   classify <status> <conclusion>                        -> CI_OK | CI_FAILED | CI_RUNNING
-#   watch   --branch <b> [--since <iso>] [--timeout 600]
+#   watch   --branch <b> [--since <iso>] [--timeout 600] [--require-run]
 #           [--no-run-grace 30] [--poll 5] [--workflows-dir .github/workflows]
 #                                                         -> exit 0 CI_OK/NO_CI/NO_RUN, exit 1 CI_FAILED
+#
+# --require-run turns "there was nothing to watch" into a failure: NO_CI and NO_RUN
+# exit 1 as NO_CI_REQUIRED / NO_RUN_REQUIRED. Callers that verify a *deployment*
+# (nacl-tl-release Step 3c / 6.5) must use it — for them an absent run means the
+# deploy never happened, which is the opposite of the warn-and-continue semantics
+# Step 3a wants for a repo that simply has no pipeline.
 # Dependencies: gh, jq (both present in CI runners and graph-infra tooling).
 
 set -uo pipefail
@@ -45,7 +51,7 @@ _with_timeout() {
 }
 
 cmd_watch() {
-  local branch="" since="" timeout=600 grace=30 poll=5 wfdir=".github/workflows"
+  local branch="" since="" timeout=600 grace=30 poll=5 wfdir=".github/workflows" require_run=0
   while [ $# -gt 0 ]; do case "$1" in
     --branch) branch="$2"; shift 2;;
     --since) since="$2"; shift 2;;
@@ -53,11 +59,17 @@ cmd_watch() {
     --no-run-grace) grace="$2"; shift 2;;
     --poll) poll="$2"; shift 2;;
     --workflows-dir) wfdir="$2"; shift 2;;
+    --require-run) require_run=1; shift;;
     *) echo "wait-for-ci: unknown arg $1" >&2; return 2;;
   esac; done
   [ -n "$branch" ] || { echo "wait-for-ci: --branch required" >&2; return 2; }
 
-  if [ ! -d "$wfdir" ]; then echo "NO_CI: no pipeline detected ($wfdir absent); skipping CI wait"; return 0; fi
+  if [ ! -d "$wfdir" ]; then
+    if [ "$require_run" = 1 ]; then
+      echo "NO_CI_REQUIRED: no pipeline detected ($wfdir absent) but a run was required"; return 1
+    fi
+    echo "NO_CI: no pipeline detected ($wfdir absent); skipping CI wait"; return 0
+  fi
 
   # poll for the run up to `grace` seconds (the 30s+retry window), re-listing every `poll` seconds.
   local run_id="" waited=0
@@ -66,7 +78,12 @@ cmd_watch() {
                --json databaseId,status,conclusion,createdAt 2>/dev/null \
              | cmd_select --since "$since")
     [ -n "$run_id" ] && break
-    [ "$waited" -ge "$grace" ] && { echo "NO_RUN: no CI run for $branch within ${grace}s; continuing (warn)"; return 0; }
+    if [ "$waited" -ge "$grace" ]; then
+      if [ "$require_run" = 1 ]; then
+        echo "NO_RUN_REQUIRED: no CI run for $branch within ${grace}s and a run was required"; return 1
+      fi
+      echo "NO_RUN: no CI run for $branch within ${grace}s; continuing (warn)"; return 0
+    fi
     sleep "$poll"; waited=$((waited + poll))
   done
 

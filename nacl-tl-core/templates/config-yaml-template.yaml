@@ -124,6 +124,10 @@ deploy:
     # env_file: ".env.staging"
   production:
     trigger: "push to main branch"
+    deploys_from: "merge"        # "merge" (deploys when main moves) or "tag" (deploys from a pushed v* tag)
+                                 # Read by nacl-tl-release to decide WHERE production is verified:
+                                 # "merge" -> Steps 3b/3c; "tag" -> Step 6.5. Default when absent: "merge".
+                                 # `trigger` above is free text and is NEVER used to infer this.
     url: ""                    # https://example.com
     health_endpoint: "/api/health"
     ci_timeout: 600              # seconds to wait for CI after merge to main (default: 600 = 10min)

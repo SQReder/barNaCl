@@ -18,10 +18,10 @@ test "$actual_ps_hash" = "0c8c4164cf89da505207e381eae258bacbe8e415034b2ee23a1fdd
 legacy_home="$work_root/legacy-home"
 mkdir -p "$legacy_home"
 first=$(HOME="$legacy_home" sh "$installer")
-printf '%s\n' "$first" | grep -F "Summary: created=60 already_present=0 blocked=0" >/dev/null
+printf '%s\n' "$first" | grep -F "Summary: created=61 already_present=0 blocked=0" >/dev/null
 second=$(HOME="$legacy_home" sh "$installer")
-printf '%s\n' "$second" | grep -F "Summary: created=0 already_present=60 blocked=0" >/dev/null
-test "$(find "$legacy_home/.agents/skills" -type l | wc -l | tr -d ' ')" = "60"
+printf '%s\n' "$second" | grep -F "Summary: created=0 already_present=61 blocked=0" >/dev/null
+test "$(find "$legacy_home/.agents/skills" -type l | wc -l | tr -d ' ')" = "61"
 
 legacy_json=$(node "$doctor" --home "$legacy_home" --plugin-root "$work_root/missing-plugin")
 node -e '
@@ -53,5 +53,5 @@ node -e '
 ' "$neither_json"
 
 echo "Status: VERIFIED"
-echo "Legacy installer: 60 created, 60 idempotent, hashes unchanged"
+echo "Legacy installer: 61 created, 61 idempotent, hashes unchanged"
 echo "Doctor modes: legacy-only VERIFIED; both FAILED; neither BLOCKED"
