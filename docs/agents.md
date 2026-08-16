@@ -141,7 +141,7 @@ Skills are **not** preloaded into agents. The orchestrator passes the specific s
 ## Model Distribution Summary
 
 ```
-                opus (18)             sonnet (34)           haiku (6)
+                opus (19)             sonnet (34)           haiku (6)
               ┌─────────────┐    ┌──────────────────┐    ┌──────────┐
   effort:high │ strategist  │    │                  │    │          │
               │ (13 skills) │    │                  │    │          │
