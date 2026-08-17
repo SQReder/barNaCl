@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - **The Claude-isolation gate's audited base advanced to `92d1cf8`.** `scripts/check-claude-runtime-unchanged.sh` freezes five namespaces (`.claude/`, `.claude-plugin/`, `build-plugin*` workflow and script, `plugin-manifest*`) against a hard-coded SHA, and registering `nacl-tl-premortem` necessarily touched two of them — the skill's name in `.claude/agents/strategist.md` and its entry plus three recomputed `rewrite_pins` counters in `scripts/plugin-manifest.json`. The gate has been `FAILED` since `c414258`, and because it exits on the changed-path list *before* running `build-plugin.mjs --check`, the generated-parity half of the check had stopped executing entirely. The base is now the audited HEAD, in both the script and `tests/codex-plugin/claude-frozen-base.txt`; the accepted diff is the two files above and nothing else.
+- **The audited base advanced again, to `d8061ec`.** The `nacl-tl-release` gate fixes above added one `nacl-core/scripts/wait-for-ci.sh` reference and one `/nacl-sa-validate full` invocation, which move the `R7_bare_lib_token_md` (239→240) and `R10_slash_invocations` (1475→1476) counters in `scripts/plugin-manifest.json` — a frozen path, so the gate went `FAILED` and again stopped short of its generated-parity half. The accepted diff over the previous base is those two counters and nothing else in any frozen namespace.
 
 ## [2.24.0] — 2026-07-14
 
