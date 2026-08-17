@@ -289,37 +289,37 @@ Approve and start autonomous execution? [yes/no]
 
 > Tip: use `--yes` to skip this gate and start immediately.
 
-### Step 0.5: YouGile Integration (if configured)
+### Step 0.5: GitHub Projects Integration (if configured)
 
-If `config.yaml -> yougile` is configured:
+If `config.yaml -> github` is configured:
 
 #### Configuration Resolution
 
 | Data | Source priority |
 |------|---------------|
-| YouGile columns | config.yaml -> yougile.columns.in_work / dev_done / reopened |
+| GitHub statuses | config.yaml -> github.status.in_work / dev_done / reopened |
 | Module test commands | config.yaml -> modules.[name].test_cmd (fallback: `npm test`) |
 | Module build commands | config.yaml -> modules.[name].build_cmd (fallback: `npm run build`) |
 
-If config.yaml missing -> skip YouGile moves, use default build/test commands.
+If config.yaml missing -> skip GitHub Projects moves, use default build/test commands.
 
 **On start (after approval):**
-- For each task being executed, move to InWork column:
+- For each task being executed, set issue status to InWork:
   ```
-  update_task(taskId, columnId: config.yougile.columns.in_work)
+  tracker.set_status(<issue>, config.github.status.in_work)
   ```
 
 **On task completion (each UC/TECH):**
-- Move to DevDone column:
+- Set issue status to DevDone:
   ```
-  update_task(taskId, columnId: config.yougile.columns.dev_done)
+  tracker.set_status(<issue>, config.github.status.dev_done)
   ```
-- Post brief summary to task chat
+- Post brief summary to the issue thread
 
 **On task failure (after 3 retries):**
-- Move to Reopened column with failure details
+- Set issue status to Reopened with failure details
 
-If YouGile NOT configured -> skip all column movements, just report locally.
+If GitHub Projects NOT configured -> skip all status movements, just report locally.
 
 After confirmation, execute ALL subsequent phases autonomously without further user interaction.
 
@@ -1223,4 +1223,4 @@ If graph state and `status.json` diverge:
 | `.tl/status.json` | Read+Write | Dual-write target (secondary to graph) |
 | `.tl/changelog.md` | Read | History (for final report) |
 | `.tl/stub-registry.json` | Read | Stub counts (for final report) |
-| `config.yaml` | Read | YouGile columns, build/test commands |
+| `config.yaml` | Read | GitHub statuses, build/test commands |

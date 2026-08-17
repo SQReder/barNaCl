@@ -12,6 +12,9 @@ description: |
 Read `../nacl-tl-core/SKILL.md` and `../nacl-tl-core/references/tl-codex-contract.md` before executing this workflow.
 
 Verify correctness, not style alone. TL artifacts and reports remain English.
+When a UC or TECH item is looked up on an external tracker instead of
+`.tl/tasks/`, for NaCl projects the tracker is GitHub Issues + Projects v2;
+see `../nacl-tl-core/references/tracker-protocol.md`.
 
 Read `../references/migration-rules.md` and
 `../references/verification-vocabulary.md` before executing the workflow.

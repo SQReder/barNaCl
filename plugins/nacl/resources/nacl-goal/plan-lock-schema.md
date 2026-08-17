@@ -177,7 +177,7 @@ and treats the file as authoritative.
         "reason": "spec_gap_residual|medium_confidence_alternative",
         "summary": "...",
         "working_assumption": "...",
-        "followup_task": "<YouGile subtask id | .tl/open-questions.md anchor>"
+        "followup_task": "<GitHub issue number | .tl/open-questions.md anchor>"
       },
       "diagnosis": {
         "hypotheses": [

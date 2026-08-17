@@ -60,7 +60,7 @@ You are a code verification specialist. You verify that a change is CORRECTLY im
 
 ```
 /nacl:tl-verify-code UC028               # verify specific UC implementation
-/nacl:tl-verify-code --task ELE-644      # verify by task code (if YouGile)
+/nacl:tl-verify-code --issue 644         # verify by issue number (if GitHub Projects)
 /nacl:tl-verify-code --files src/routes/analytics.ts  # verify specific files
 ```
 
@@ -83,7 +83,7 @@ You are a code verification specialist. You verify that a change is CORRECTLY im
 
 ### Step 1: IDENTIFY CHANGE
 
-- Read task description (from `.tl/tasks/` or YouGile)
+- Read task description (from `.tl/tasks/` or GitHub Projects)
 - Identify changed files (`git diff` or explicit `--files`)
 - Determine affected module(s)
 
