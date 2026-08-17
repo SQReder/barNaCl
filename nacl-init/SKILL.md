@@ -380,7 +380,7 @@ IF config.yaml DOES NOT EXIST:
 | Health endpoint | grep for "/health" or "/api/health" in backend routes |
 | Docmost space IDs | docs/.docmost-sync.json → spaceId, rootPageId |
 | Docmost API URL | .mcp.json or env vars |
-| YouGile config | .mcp.json → yougile server env |
+| GitHub Projects config | `gh auth status`, `gh repo view` (see GitHub Projects Board Setup below) |
 | Ports | package.json scripts, .env.example, docker-compose*.yml |
 | Credentials | .env.example (field names only, not values — leave empty with comment) |
 | PM2 config | deploy/ecosystem.config.* files |
@@ -389,78 +389,104 @@ IF config.yaml DOES NOT EXIST:
 
 **Fill what can be detected, leave placeholders for the rest.** Every empty field should have a comment explaining what it needs.
 
-#### YouGile Board Setup
+#### GitHub Projects Board Setup
 
-**First check:** Is YouGile already configured?
+**First check:** Is GitHub Projects already configured?
 ```
-IF config.yaml EXISTS AND yougile.board_id is NOT empty:
-  → Report: "YouGile already configured (board: [id]). Skipping setup."
+IF config.yaml EXISTS AND github.project_id is NOT empty:
+  → Report: "GitHub Projects already configured (project #[project_number]). Skipping setup."
   → Skip to Step 3.
 
-IF config.yaml EXISTS AND yougile section is empty/missing:
-  → Ask: "Do you want to set up YouGile task tracking?"
+IF config.yaml EXISTS AND github section is empty/missing:
+  → Ask: "Do you want to set up GitHub Projects task tracking?"
 
 IF config.yaml was just created (new):
-  → Ask: "Do you want to set up YouGile task tracking?"
+  → Ask: "Do you want to set up GitHub Projects task tracking?"
 ```
 
-If no → leave yougile section empty in config.yaml. Skip to Step 3.
+If no → leave `github` section empty in config.yaml. Skip to Step 3.
 
-If yes → follow this sequence:
+If yes → follow this sequence. `gh` handles authentication, project/field/label
+creation directly — no separate credential or setup tool is needed, and NaCl
+stores no tracker token.
 
-**Step A: Get API key**
-
-Check if YouGile MCP is already configured globally:
-```bash
-grep -r "YOUGILE_API_KEY" ~/.claude.json 2>/dev/null
-```
-If found → extract the key. If not → ask the user:
-```
-"Provide your YouGile API key (Settings → API in YouGile):"
-```
-
-**Step B: List projects — let user pick**
-
-Run:
-```bash
-curl -s -H "Authorization: Bearer $YOUGILE_API_KEY" \
-  https://yougile.com/api-v2/projects | \
-  python3 -c "import sys,json; [print(f'{p[\"id\"]}  {p[\"title\"]}') for p in json.loads(sys.stdin.read()).get('content',[])]"
-```
-
-Present the list to user:
-```
-Your YouGile projects:
-  1. f775a373-...  Project Alpha
-  2. a1b2c3d4-...  Project Beta
-
-Which project? (number or ID)
-If the project doesn't exist yet:
-  → Go to YouGile, create a new project, then tell me.
-```
-
-The user either picks an existing project or creates one in YouGile and comes back with the ID.
-
-**Step C: Run setup script**
+**Step A: Check gh authentication and scope**
 
 ```bash
-YOUGILE_API_KEY="$KEY" \
-node "$(cd -P "$HOME/.claude/skills/yougile-setup" 2>/dev/null && pwd)/dist/index.js" \
-  --project-name "$PROJECT_NAME" \
-  --project-id "$PROJECT_ID" \
-  --modules "$MODULES" \
-  --config-path ./config.yaml
+gh auth status
+```
+The token must include the `project` scope. If it does not, tell the user:
+"Run `gh auth refresh -s project`, then re-run /nacl-init."
+Do not attempt the refresh yourself — it is interactive.
+
+**Step B: Resolve the repository**
+
+```bash
+gh repo view --json nameWithOwner --jq .nameWithOwner
+```
+This becomes `github.repo`. The owner segment (before the `/`) becomes
+`github.owner`.
+
+**Step C: List projects — let the user pick or create**
+
+```bash
+gh project list --owner "$OWNER" --format json \
+  --jq '.projects[] | "\(.number)  \(.title)"'
+```
+Present the list. If the user wants a new board:
+```bash
+gh project create --owner "$OWNER" --title "$PROJECT_NAME" --format json
+```
+Either command's JSON output carries the project `id` (`PVT_...`) and
+`number` of the chosen/created project.
+
+**Step D: Ensure the Status field has the nine NaCl options**
+
+```bash
+gh project field-list "$NUMBER" --owner "$OWNER" --format json
+```
+If a single-select field named `Status` already exists, its options are reused —
+only their ids and names are harvested. If any of the nine NaCl stages is
+missing, ask the user before adding it; Projects v2 ships a default `Status`
+field with Todo/In Progress/Done, and silently rewriting someone's board is
+not acceptable. To create a fresh field when none exists:
+```bash
+gh project field-create "$NUMBER" --owner "$OWNER" --name "Status" \
+  --data-type SINGLE_SELECT \
+  --single-select-options "UserRequests,Backlog,InWork,DevDone,ReadyToTest,Testing,ToRelease,Reopened,Done"
 ```
 
-**Step D: Present result**
+**Step E: Harvest ids and names into config.yaml**
 
-Parse JSON output. Report:
-- Board created: name + ID
-- 9 columns created with IDs
-- 3 stickers created (Type, Module, Source)
-- config.yaml updated with all IDs
+From the same `field-list` JSON (do not call `gh project field-list` a
+second time), take:
+- the Status field `id` (a `PVTSSF_...` node id) → `github.status_field_id`
+- for each option, both its `id` and its display `name`:
+  ```bash
+  gh project field-list "$NUMBER" --owner "$OWNER" --format json \
+    --jq '.fields[] | select(.type == "ProjectV2SingleSelectField" and .name == "Status") | {id, options: [.options[] | {id, name}]}'
+  ```
+  Each option `id` is a short hex string (e.g. `f75ad846`) — **not** a
+  `PVTSSO_...` node id. Map each option to its NaCl stage key and write the
+  id to `github.status.<key>` and the matching display name to
+  `github.status_names.<key>`.
 
-If any errors → show them, suggest manual fix.
+From `project list`/`project create` take the project `id` (`PVT_...` →
+`github.project_id`) and `number` (→ `github.project_number`). Write
+`github.owner` and `github.repo` from Step B. Use the key names in
+`nacl-tl-core/templates/config-yaml-template.yaml`.
+
+Then create the label set from `github.labels` if the labels do not exist:
+```bash
+gh label create "type:bug" --repo "$REPO" --color d73a4a --force
+```
+(repeat per label value in `github.labels.task_type`, `github.labels.module`,
+and `github.labels.source`)
+
+Report to the user: project number/title, how many of the nine Status
+options were found vs. created, and which labels were created/already
+present. No credential is written anywhere — authentication stays with
+`gh auth`.
 
 ---
 
@@ -790,7 +816,7 @@ config.yaml: [created / N fields auto-detected]
      tunable; see nacl-tl-core/references/intake-scoring.md)
 
   Needs manual input:
-    yougile.*: not configured (no YouGile MCP found)
+    github.*: not configured (gh not authenticated, or user declined)
     credentials.*: not auto-detected (security)
     reports.*: not configured
 
@@ -826,33 +852,31 @@ Next steps (depending on project phase):
 ═══════════════════════════════════════════════
 ```
 
-If YouGile is configured, also output:
+If GitHub Projects is configured, also output a summary of what the setup
+flow (see "GitHub Projects Board Setup" above) actually did — it runs the
+`gh` calls itself, so this is a report, not a manual how-to:
 
 ```
 ═══════════════════════════════════════════════
-  YOUGILE SETUP INSTRUCTIONS
+  GITHUB PROJECTS SETUP SUMMARY
 ═══════════════════════════════════════════════
 
-1. Create a board in YouGile for this project
+Project: #[project_number] — [title] (owner: [owner])
+Status field: [status_field_id]
+Status options: [n]/9 found, [m]/9 created
+  UserRequests  → [status_names.user_requests]  ([status.user_requests])
+  Backlog       → [status_names.backlog]        ([status.backlog])
+  InWork        → [status_names.in_work]        ([status.in_work])
+  DevDone       → [status_names.dev_done]        ([status.dev_done])
+  ReadyToTest   → [status_names.ready_to_test]  ([status.ready_to_test])
+  Testing       → [status_names.testing]        ([status.testing])
+  ToRelease     → [status_names.to_release]      ([status.to_release])
+  Reopened      → [status_names.reopened]        ([status.reopened])
+  Done          → [status_names.done]            ([status.done])
 
-2. Create these columns (in this order):
-   - UserRequests  — user/client creates cards here
-   - Backlog       — agent decomposes into tasks
-   - InWork        — agent picks up for development
-   - DevDone       — development complete
-   - ReadyToTest   — ready for verification
-   - Testing       — agent verifying
-   - ToRelease     — verified, ready to deploy
-   - Reopened      — failed verification
-   - Done          — deployed to production
+Labels created/verified: [list from github.labels]
 
-3. Create stickers:
-   - "Type": feature, bug, task
-   - "Module": match your project modules
-   - "Source": user, agent
-
-4. Copy column/sticker IDs into config.yaml
-   (Use YouGile API or browser dev tools)
+config.yaml → github.* populated.
 
 ═══════════════════════════════════════════════
 ```

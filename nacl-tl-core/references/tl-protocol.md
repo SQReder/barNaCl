@@ -828,13 +828,13 @@ agent: nacl-tl-reopened
 trigger: /nacl-tl-reopened
 context_mode: inline
 description: >
-  Обработка задач из YouGile Reopened колонки (не прошедших верификацию/QA).
-  Читает фидбек тестировщика из чата задачи, синтезирует описание проблемы,
+  Обработка задач из статуса Reopened на доске GitHub Projects (не прошедших верификацию/QA).
+  Читает фидбек тестировщика из треда issue, синтезирует описание проблемы,
   делегирует фикс в /nacl-tl-fix, прогоняет quality gates, отправляет обратно
   в DevDone. Замыкает петлю: nacl-tl-verify → Reopened → nacl-tl-reopened → DevDone.
 
 reads:
-  - config.yaml                          # YouGile column IDs, модули, git strategy
+  - config.yaml                          # GitHub Projects status option ids, модули, git strategy
   - .tl/tasks/{id}/*                     # Контекст задачи (Path A)
   - .tl/status.json                      # Текущий прогресс
 
@@ -844,16 +844,16 @@ calls_next:
   - nacl-tl-fix                               # Основной фикс (spec-first)
   - nacl-tl-review                            # Quality gate после фикса
   - nacl-tl-stubs                             # Проверка заглушек
-  - nacl-tl-ship                              # Commit + push + YouGile update
+  - nacl-tl-ship                              # Commit + push + tracker update
 
 called_by:
   - user                                 # Ручной запуск
 
 parameters:
-  task_code: string                      # Код задачи в YouGile (опционально)
+  task_code: string                      # Номер issue (опционально)
   uc_id: string                          # UC ID (опционально)
   --all: flag                            # Обработать все задачи из Reopened
-  --task: string                         # Конкретная задача по коду YouGile
+  --task: string                         # Конкретная задача по номеру issue
   --yes: flag                            # Пропустить USER GATE
   --auto-ship: flag                      # Автоматически ship после фикса
   --dry-run: flag                        # Только анализ, без изменений

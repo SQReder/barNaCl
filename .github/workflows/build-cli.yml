@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - 'docmost-sync/**'
-      - 'yougile-setup/**'
       - 'analyst-tool/**'
 
 jobs:
@@ -13,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        tool: [docmost-sync, yougile-setup]
+        tool: [docmost-sync]
     steps:
       - uses: actions/checkout@v4
 

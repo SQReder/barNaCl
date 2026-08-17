@@ -233,9 +233,9 @@ describe("R10 — slash invocation rewriting", () => {
 
 describe("detectR5 — leftover $HOME/.claude/skills/ references", () => {
   test("detects a leftover reference", () => {
-    const hits = detectR5('node "$(cd -P "$HOME/.claude/skills/yougile-setup" 2>/dev/null && pwd)/dist/index.js"');
+    const hits = detectR5('node "$(cd -P "$HOME/.claude/skills/docmost-sync" 2>/dev/null && pwd)/dist/index.js"');
     assert.equal(hits.length, 1);
-    assert.equal(hits[0], "$HOME/.claude/skills/yougile-setup");
+    assert.equal(hits[0], "$HOME/.claude/skills/docmost-sync");
   });
 
   test("no hits on clean text", () => {
