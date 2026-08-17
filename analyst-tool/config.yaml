@@ -63,6 +63,7 @@ github:
   # status: {}
   # status_names: {}
   # labels: {}
+  # auto_create_bugs: {}
 
 credentials:
   # Sensitive values — do NOT commit. Read from env at runtime.
