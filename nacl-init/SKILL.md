@@ -50,7 +50,7 @@ Rules not in CLAUDE.md are rules that don't exist.
 
 **This skill produces TWO artifacts. Both are mandatory:**
 1. **CLAUDE.md** — project rules, skill routing, bug fix protocol
-2. **config.yaml** — project configuration (git, VPS, modules, YouGile, Docmost, deploy)
+2. **config.yaml** — project configuration (git, VPS, modules, GitHub Projects, Docmost, deploy)
 
 **Even if CLAUDE.md needs no changes, config.yaml must still be checked/created.**
 
@@ -868,7 +868,7 @@ If YouGile is configured, also output:
 3. **Bug Fix Protocol** — L1/L2/L3 classification, spec-first rule
 4. **Skill Routing** — "situation → skill" table
 5. **Documentation Rules** — "docs = source of truth", no ad-hoc, no placeholders
-6. **config.yaml** — project configuration (git, VPS, modules, YouGile, Docmost, deploy)
+6. **config.yaml** — project configuration (git, VPS, modules, GitHub Projects, Docmost, deploy)
 
 ### Optional Sections (filled when data available)
 
@@ -911,3 +911,4 @@ For an existing project that hasn't adopted them yet: the user will see the `PLA
 - `nacl-tl-core/references/fix-classification-rules.md` — L1/L2/L3 rules
 - `nacl-tl-core/templates/config-yaml-template.yaml` — config.yaml template
 - `analyst-tool/server/src/services/project-registry.ts` — canonical `ProjectRecord` / `ProjectRegistry` types and atomic-write behaviour
+- `nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment

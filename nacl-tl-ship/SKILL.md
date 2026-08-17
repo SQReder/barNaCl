@@ -3,9 +3,9 @@ name: nacl-tl-ship
 model: sonnet
 effort: low
 description: |
-  Commit, push, create PR, and update YouGile after development.
+  Commit, push, create PR, and update GitHub Projects after development.
   Reads git strategy from config.yaml (direct vs feature-branch).
-  Posts commit summary to YouGile task chat.
+  Posts commit summary to the issue thread.
   Use when: ship code, commit and push, create PR, finish development,
   or the user says "/nacl-tl-ship".
 ---
@@ -13,7 +13,7 @@ description: |
 ## Contract
 
 **Inputs this skill consumes:**
-- Prior verification status from .tl/status.json or YouGile task chat
+- Prior verification status from .tl/status.json or the issue thread
   (six-status vocabulary: PASS / BLOCKED / UNVERIFIED / NO_INFRA /
   RUNNER_BROKEN / REGRESSION)
 - `Task.verification_evidence` markers — in particular an unresolved
@@ -47,16 +47,16 @@ making the audit mandatory and visible.
 
 ---
 
-# TeamLead Ship — Commit + Push + PR + YouGile
+# TeamLead Ship — Commit + Push + PR + GitHub Projects
 
 ## Your Role
 
-You are the **shipping specialist**. After development is complete (code written, tests pass, review approved), you commit, push, create a PR if needed, and notify YouGile. You bridge the gap between "code works locally" and "code is in the repo."
+You are the **shipping specialist**. After development is complete (code written, tests pass, review approved), you commit, push, create a PR if needed, and notify GitHub Projects. You bridge the gap between "code works locally" and "code is in the repo."
 
 ## Key Principle
 
 ```
-Read git strategy from config.yaml → commit → push → PR (if feature-branch) → YouGile update
+Read git strategy from config.yaml → commit → push → PR (if feature-branch) → GitHub Projects update
 Never push without passing tests first.
 ```
 
@@ -100,11 +100,12 @@ Never push without passing tests first.
 | Build command | `modules.[name].build_cmd` > fallback `npm run build` |
 | Test command | `modules.[name].test_cmd` > fallback `npm test` |
 | Module path | `modules.[name].path` > detect from package.json |
-| YouGile dev_done | `yougile.columns.dev_done` |
+| GitHub dev_done status | `github.status.dev_done` |
 | Deploy method (staging) | `deploy.staging.method` > `deploy.method` > fallback `"github-actions"` |
 | Deploy script | `deploy.staging.script` > no default |
 | Skip CI flag | `deploy.staging.skip_ci` > fallback `false` |
 | Deploy env file | `deploy.staging.env_file` > no default |
+| Tracker verbs | `nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
 **Two config.yaml formats exist in projects:**
 
@@ -126,7 +127,7 @@ git:
 
 **Always check Format B first** (top-level `git:` section), then Format A (`modules.[name]`). Never assume only one format exists.
 
-If config.yaml missing → use all fallback defaults. If YouGile missing → skip task moves.
+If config.yaml missing → use all fallback defaults. If GitHub Projects is not configured → skip status moves.
 
 ---
 
@@ -414,18 +415,18 @@ ELSE (feature/staging branch):
 All of that lives in the project's deploy script referenced by `deploy.staging.script`.
 The skill only resolves the config and executes the script.
 
-### Step 6: YOUGILE UPDATE
+### Step 6: GITHUB PROJECTS UPDATE
 
-If `config.yaml → yougile` is configured:
+If `config.yaml → github` is configured:
 
-1. Move task to DevDone column:
+1. Set issue status to DevDone:
    ```
-   update_task(taskId, columnId: config.yougile.columns.dev_done)
+   tracker.set_status(<issue>, config.github.status.dev_done)
    ```
 
-2. Post commit summary to task chat:
+2. Post commit summary to the issue thread:
    ```
-   send_task_message(taskId, message: "
+   tracker.post_message(<issue>, "
    🚀 Shipped to repository
 
    Branch: feature/UC028 (PR #42)
@@ -439,7 +440,7 @@ If `config.yaml → yougile` is configured:
    ")
    ```
 
-If YouGile not configured → skip, just report locally.
+If GitHub Projects is not configured → skip, just report locally.
 
 ---
 
@@ -476,7 +477,7 @@ Git:
 Tests: 34 passing
 Build: OK
 
-YouGile: task moved to DevDone, summary posted
+GitHub Projects: issue status set to DevDone, summary posted
 
 Next step:
   /nacl-tl-verify UC028     — verify implementation (E2E/code)
@@ -520,7 +521,7 @@ Deploy (staging):
 Tests: 34 passing
 Build: OK
 
-YouGile: task moved to DevDone, summary posted
+GitHub Projects: issue status set to DevDone, summary posted
 
 Next step:
   /nacl-tl-verify UC028     — verify implementation (E2E/code)
@@ -550,7 +551,7 @@ Deploy (staging):
 Tests: 34 passing
 Build: OK
 
-YouGile: task moved to DevDone with UNVERIFIED note
+GitHub Projects: issue status set to DevDone with UNVERIFIED note
 
 Next step:
   /nacl-tl-deploy --staging   — explicit operator deploy (separate skill)
@@ -580,7 +581,7 @@ Git:
 
 Tests: 28 passing
 
-YouGile: not configured
+GitHub Projects: not configured
 
 Next step:
   /nacl-tl-release --pr 5   — merge PR #5 into main-v2
@@ -781,7 +782,7 @@ else
 fi
 ```
 
-**Step 6 (YOUGILE UPDATE)** — unchanged when invoked under `/nacl-goal intake`. The goal-run does not bind to a single YouGile card; if `intake.json` carries `youGile_card_id` per atom, the existing per-atom YouGile flow runs as today.
+**Step 6 (GITHUB PROJECTS UPDATE)** — unchanged when invoked under `/nacl-goal intake`. The goal-run does not bind to a single tracker issue; if `intake.json` carries `issue_number` per atom, the existing per-atom tracker flow runs as today.
 
 **Inner-skill envelope (end of skill execution)** — if `$NACL_GOAL_BUDGET_FILE` is set and the file exists, append a single entry:
 

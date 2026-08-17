@@ -3,7 +3,7 @@ name: nacl-tl-deploy
 model: sonnet
 effort: low
 description: |
-  Monitor CI/CD deployment (GitHub Actions), run health checks, update YouGile.
+  Monitor CI/CD deployment (GitHub Actions), run health checks, update GitHub Projects.
   Deployment is triggered by git push (nacl-tl-ship), this skill monitors the result.
   Use when: deploy, check deploy status, verify deployment,
   or the user says "/nacl-tl-deploy".
@@ -62,11 +62,11 @@ making the audit mandatory and visible.
 
 ---
 
-# TeamLead Deploy — Monitor + Verify + YouGile
+# TeamLead Deploy — Monitor + Verify + GitHub Projects
 
 ## Your Role
 
-You **monitor** deployments triggered by CI/CD pipelines (GitHub Actions) and verify they succeed. You do NOT trigger deploys directly — that happens via git push in `/nacl-tl-ship`. You watch the CI/CD pipeline, run health checks, and update YouGile.
+You **monitor** deployments triggered by CI/CD pipelines (GitHub Actions) and verify they succeed. You do NOT trigger deploys directly — that happens via git push in `/nacl-tl-ship`. You watch the CI/CD pipeline, run health checks, and update GitHub Projects.
 
 ## Key Principle
 
@@ -93,13 +93,14 @@ If health check fails → alert + suggest rollback.
 | Staging URL | config.yaml → deploy.staging.url |
 | Production URL | config.yaml → deploy.production.url |
 | Health endpoint | config.yaml → deploy.[env].health_endpoint (fallback: `/api/health`) |
-| YouGile done column | config.yaml → yougile.columns.done |
+| GitHub done status | config.yaml → github.status.done |
 | VPS staging | `config.yaml → vps.staging` (ip, user, ssh_key) — SSH-диагностика при сбое health-check |
 | VPS production | `config.yaml → vps.production` (ip, user, ssh_key) — аналогично |
 | Clean-checkout artifact | `.tl/clean-checkout/<commit>.json` — produced by `nacl-tl-deliver` Step 4b. Required for every deploy (W9). Absent / mismatch / BLOCKED without exception → `DEPLOY HALTED — BLOCKED (clean-checkout-*)`. |
+| Tracker verbs | `nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
 If deploy section missing → error (cannot monitor deployment without URL).
-If YouGile missing → skip task moves, report locally.
+If GitHub Projects is not configured → skip status moves, report locally.
 
 ---
 
@@ -181,7 +182,7 @@ Detect CI/CD platform from the project:
 If `wait-for-ci.sh` exited non-zero (CI_FAILED):
 - Report the failure reason (the tool already printed `gh run view --log-failed | tail -50`).
 - Suggest: "Fix the issue, then re-push with /nacl-tl-ship"
-- If YouGile → move task to Reopened with failure details
+- If GitHub Projects is configured → `tracker.set_status(<issue>, config.github.status.reopened)` with failure details
 
 ### Step 3: HEALTH CHECK
 
@@ -226,7 +227,7 @@ After pipeline succeeds:
    5. Include all findings in the failure report.
    6. HALT pipeline with the diagnostic report. Do NOT proceed to Step 4 success path.
 
-### Step 4: YOUGILE UPDATE + REPORT
+### Step 4: GITHUB PROJECTS UPDATE + REPORT
 
 The report opens with a per-task status table. One row per deployed SHA.
 Per-task verification status is required in every report; this is the single
@@ -254,8 +255,8 @@ Headline: DEPLOY COMPLETE
 ```
 
 **On success (pipeline passed AND health check passed):**
-- Move task to Done (if --production) or ToRelease (if --staging)
-- Post deploy confirmation to task chat:
+- `tracker.set_status(<issue>, config.github.status.done)` (if --production) or `config.github.status.to_release` (if --staging)
+- Post deploy confirmation to the issue thread:
   ```
   Deployed to [staging/production]
 
@@ -270,23 +271,23 @@ Headline: DEPLOY COMPLETE
 - Headline: DEPLOY COMPLETE
 
 **On pipeline failure (Step 2):**
-- Move task to Reopened
-- Post failure details to task chat
+- `tracker.set_status(<issue>, config.github.status.reopened)`
+- Post failure details to the issue thread
 - Suggest: check logs, fix, re-push
 - Headline: DEPLOY HALTED — REGRESSION (if new failures introduced)
   or DEPLOY HALTED — {NO_INFRA | RUNNER_BROKEN} as appropriate
 
 **On health check failure (Step 3):**
 - Pipeline halted (Step 3.7 — see above); do NOT reach this step's success path
-- Move task to Reopened with health failure details
+- `tracker.set_status(<issue>, config.github.status.reopened)` with health failure details
 - Headline: DEPLOY HALTED — health check failed
 
 **On pre-monitor gate halt (Step 1.0):**
-- Do NOT update YouGile to Done
+- Do NOT set issue status to Done
 - Post advisory with status detail
 - Headline: DEPLOY HALTED — UNVERIFIED / DEPLOY HALTED — REGRESSION
 
-**Without YouGile:** Just report locally with headline.
+**Without GitHub Projects configured:** Just report locally with headline.
 
 ---
 
