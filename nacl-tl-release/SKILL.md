@@ -1347,7 +1347,7 @@ If `deploy.production.url` is set in config.yaml, include it in the release note
 
 If GitHub Projects configured:
 
-1. Post release notes to the board (or a dedicated channel task):
+1. Post release notes to the GitHub Projects board (or a dedicated channel task):
    ```
    Release v1.3.0 — Analytics Funnel Dashboard
 

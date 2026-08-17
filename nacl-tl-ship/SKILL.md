@@ -138,7 +138,7 @@ If config.yaml missing → use all fallback defaults. If GitHub Projects is not 
 0. **Read prior verification status (BEFORE running local tests):**
 
    Check `.tl/status.json` for the task being shipped, or read the sub-skill
-   output from the task chat. Look for the six-status vocabulary:
+   output from the issue thread. Look for the six-status vocabulary:
 
    | Prior status | Action |
    |--------------|--------|
