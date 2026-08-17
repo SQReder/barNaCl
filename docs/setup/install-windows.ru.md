@@ -39,6 +39,18 @@ Codex-установки используйте полный плагин из U
 npm install -g @anthropic-ai/claude-code
 ```
 
+Трекинг задач использует GitHub Issues + Projects v2 через CLI `gh`.
+Установите `gh` (>= 2.90), авторизуйтесь и выдайте scope `project`:
+
+```powershell
+winget install --id GitHub.cli
+gh auth login
+gh auth refresh -s project
+```
+
+NaCl не хранит API-ключ. Запустите `/nacl-init` в проекте, чтобы создать или
+выбрать доску и записать её id в `config.yaml`.
+
 ### 2. Клонировать репозиторий
 
 Этот шаг нужен для Claude Code CLI и разработки, но не для обычной Codex UI-установки.
@@ -70,7 +82,6 @@ git clone https://github.com/ITSalt/NaCl.git $HOME\NaCl
 
 ```powershell
 cd $HOME\NaCl\docmost-sync; npm install; npm run build
-cd $HOME\NaCl\yougile-setup; npm install; npm run build
 ```
 
 ## Типичные проблемы Windows

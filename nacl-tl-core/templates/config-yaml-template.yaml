@@ -107,7 +107,7 @@ github:
     to_release: ""
     reopened: ""
     done: ""
-  # Issue labels replace YouGile stickers. Values are label names, not ids.
+  # Issue labels for classifying tasks. Values are label names, not ids.
   labels:
     task_type:
       task: "type:task"

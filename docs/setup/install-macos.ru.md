@@ -35,6 +35,20 @@ Claude Code Desktop устанавливает плагин `nacl` из marketpl
 командами Claude; не совмещайте его с CLI-каналом на одной машине. См.
 [Выбор канала](install-skills.ru.md#выберите-канал).
 
+### 5. GitHub CLI (gh)
+
+Трекинг задач использует GitHub Issues + Projects v2 через CLI `gh`.
+Установите `gh` (>= 2.90), авторизуйтесь и выдайте scope `project`:
+
+```bash
+brew install gh
+gh auth login
+gh auth refresh -s project
+```
+
+NaCl не хранит API-ключ. Запустите `/nacl-init` в проекте, чтобы создать или
+выбрать доску и записать её id в `config.yaml`.
+
 ## Установка
 
 ### Клонировать репозиторий
@@ -64,7 +78,6 @@ alias nacl-update='sh ~/NaCl/scripts/install-claude-code-skills.sh'
 
 ```bash
 cd ~/NaCl/docmost-sync && npm install && npm run build
-cd ~/NaCl/yougile-setup && npm install && npm run build
 ```
 
 ## Графовая инфраструктура

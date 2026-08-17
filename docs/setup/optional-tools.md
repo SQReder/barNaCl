@@ -59,56 +59,27 @@ Usage:
 node ~/NaCl/docmost-sync/dist/index.js --scope sa --mode dry-run --project-dir /path/to/project
 ```
 
-## YouGile Integration
+## GitHub Projects Integration
 
-[YouGile](https://yougile.com/) is a project management tool. NaCl can create tasks, move them through columns, and post updates.
+Task tracking uses GitHub Issues + Projects v2 through the `gh` CLI. See the
+platform install guide (e.g. [Linux Setup](install-linux.md)) for installing
+and authenticating `gh`.
 
 ### What it enables
 
-- `nacl-tl-ship` — post commit summaries to task chat
-- `nacl-tl-intake` — read user requests from YouGile
-- `nacl-tl-verify` / `nacl-tl-reopened` — move tasks through verification workflow
+- `nacl-tl-ship` — post commit summaries to the issue thread
+- `nacl-tl-intake` — read user requests from GitHub Issues
+- `nacl-tl-verify` / `nacl-tl-reopened` — move issues through the Projects v2 status workflow
 
 ### Setup
 
-**1. MCP Server**
-
-```bash
-git clone https://github.com/ichinya/yougile-mcp.git
-cd yougile-mcp
-npm install && npm run build
-```
-
-**2. Claude Code configuration**
-
-Add to `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "yougile": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/yougile-mcp/yougile.cjs"],
-      "env": {
-        "YOUGILE_API_KEY": "your-api-key"
-      }
-    }
-  }
-}
-```
-
-**3. Board setup CLI**
-
-```bash
-cd ~/NaCl/yougile-setup && npm install && npm run build
-```
-
-The `nacl-init` skill can automatically set up YouGile boards.
+Run `/nacl-init` in the project: it drives `gh` to create or select the
+GitHub Projects board and writes the resolved ids into `config.yaml -> github`.
+No API key or MCP server is required.
 
 ## Without Optional Tools
 
-If you don't set up Docmost or YouGile:
+If you don't set up Docmost or GitHub:
 
 - **Publishing**: Graph data stays in Neo4j. Use `nacl-render` to export to local Markdown files.
 - **Task tracking**: Tasks are managed via `.tl/tasks/` files and git. No external board sync.

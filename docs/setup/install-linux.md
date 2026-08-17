@@ -51,6 +51,20 @@ claude login
 NaCl skills also work with Claude Code IDE extensions and Codex. Use the skill
 install guide below for the runtime-specific skill package.
 
+### 4. GitHub CLI (gh)
+
+Task tracking uses GitHub Issues + Projects v2 through the `gh` CLI.
+Install `gh` (>= 2.90), authenticate, and grant the project scope:
+
+```bash
+sudo apt install -y gh   # or: sudo dnf install -y gh
+gh auth login
+gh auth refresh -s project
+```
+
+No API key is stored by NaCl. Run `/nacl-init` in the project to create or
+select the board and write the ids into `config.yaml`.
+
 ## Installation
 
 ### Clone the repository
@@ -90,7 +104,6 @@ alias nacl-update='sh ~/NaCl/scripts/install-claude-code-skills.sh'
 
 ```bash
 cd ~/NaCl/docmost-sync && npm install && npm run build
-cd ~/NaCl/yougile-setup && npm install && npm run build
 ```
 
 ## Graph Infrastructure

@@ -235,4 +235,4 @@ release remain `NOT_RUN`.
 ## Next Steps
 
 - [Quick Start](../quickstart.md) — initialize your first project
-- [Optional Tools](optional-tools.md) — Docmost and YouGile integration
+- [Optional Tools](optional-tools.md) — Docmost and GitHub Projects integration

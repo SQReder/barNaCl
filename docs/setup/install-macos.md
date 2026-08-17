@@ -48,6 +48,20 @@ machine; do not install both. See
 [Skill Installation § Choose your channel](install-skills.md) for the full
 channel matrix.
 
+### 5. GitHub CLI (gh)
+
+Task tracking uses GitHub Issues + Projects v2 through the `gh` CLI.
+Install `gh` (>= 2.90), authenticate, and grant the project scope:
+
+```bash
+brew install gh
+gh auth login
+gh auth refresh -s project
+```
+
+No API key is stored by NaCl. Run `/nacl-init` in the project to create or
+select the board and write the ids into `config.yaml`.
+
 ## Installation
 
 ### Clone the repository
@@ -80,7 +94,6 @@ alias nacl-update='sh ~/NaCl/scripts/install-claude-code-skills.sh'
 
 ```bash
 cd ~/NaCl/docmost-sync && npm install && npm run build
-cd ~/NaCl/yougile-setup && npm install && npm run build
 ```
 
 ## Graph Infrastructure

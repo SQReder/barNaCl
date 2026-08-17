@@ -2,9 +2,8 @@
 
 This document is the canonical reference for how `nacl-tl-*` skills talk to
 the task tracker. It defines six verbs, backed by `gh` CLI calls against
-GitHub Issues and a Projects v2 board. It replaces the YouGile REST protocol
-used before this migration; skill-level call sites are updated task by task,
-each one consuming this document verbatim.
+GitHub Issues and a Projects v2 board; skill-level call sites consume this
+document verbatim.
 
 All example JSON below is real output, observed with `gh` against a live
 Projects v2 board (`gh project field-list` / `gh project item-list`), not
@@ -208,7 +207,5 @@ figure.
 ## Degradation rule
 
 If `github.project_id` is empty, the tracker is not configured: every verb
-in this document is a no-op, and the caller reports locally instead. This
-preserves the existing "If YouGile missing → skip task moves, report
-locally" contract verbatim, with the new key (`github.project_id` in place
-of `yougile.project_id`).
+in this document is a no-op, and the caller reports locally instead of
+moving the task.

@@ -38,10 +38,17 @@ author. We (ITSalt) never see your data.
 
 ## Optional integrations you configure yourself
 
-Some skills can talk to third-party services — GitHub (via your `gh` CLI),
-YouGile, Docmost, your own deployment targets. These are disabled until you
-configure them in `config.yaml` with your own credentials, and data goes only
-to the services you configured, under those services' own privacy terms.
+Some skills can talk to third-party services. These are disabled until you
+configure them in `config.yaml`, and data goes only to the services you
+configured, under those services' own privacy terms.
+
+- **GitHub** (optional, only when `config.yaml → github` is configured): NaCl
+  skills send issue titles, bodies, comments, labels, and project status
+  changes to github.com through the `gh` CLI using your existing GitHub
+  authentication. NaCl stores no GitHub token of its own — authentication is
+  `gh auth`'s.
+- **Docmost, your own deployment targets**: configured with your own
+  credentials, under those services' own privacy terms.
 
 ## What the plugin author collects
 
