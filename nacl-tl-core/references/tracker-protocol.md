@@ -21,13 +21,10 @@ against the exact shape shown next to them.
   ```
 
 - `config.yaml → github` is fully populated (`owner`, `repo`,
-  `project_number`, `project_id`, `status_field_id`, all `status.*` values
-  non-empty).
-- **If `github.project_id` is empty → the tracker is not configured → every
-  verb below is a no-op and the caller reports locally.** This preserves the
-  existing "If YouGile missing → skip task moves, report locally" contract
-  verbatim, with the new key (`github.project_id` in place of
-  `yougile.project_id`).
+  `project_number`, `project_id`, `status_field_id`, all `status.*` and
+  `status_names.*` values non-empty).
+- If `github.project_id` is empty, the tracker is not configured — see the
+  Degradation rule below.
 
 ## Verb 1 — `list_by_status(status_key)`
 
@@ -67,11 +64,12 @@ gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 100 --format jso
 ```
 
 `status_key` (from `config.yaml → github.status.<key>`) is a GitHub Status
-option id (a short hex string, e.g. `f75ad846`), not the option name. The
-caller resolves the option's display name once from
-`gh project field-list` output (see Verb 4's field-list example) before
-building the `--jq` `select`, or keeps a name/id pair cached alongside
-`config.yaml`.
+option id (a short hex string, e.g. `f75ad846`), not the option name, and
+the `--jq select` above needs the **name**. The caller reads it from the
+sibling map `config.yaml → github.status_names.<key>` — the display name
+`nacl-init` harvested for that same option, in the same `gh project
+field-list` pass that harvested the id. No runtime `field-list` call is
+needed.
 
 ## Verb 2 — `get_task(issue_number)`
 
@@ -185,18 +183,32 @@ on every plan and need no extra scope.
 
 ## ID-resolution helper
 
-Two ids are looked up per call rather than cached in `config.yaml`, because
-they are per-issue, not per-project:
+Only one id is looked up per call rather than cached in `config.yaml`,
+because it is per-issue, not per-project:
 
 - **Item id** (`PVTI_...`) — resolved from `gh project item-list` filtered
   by `.content.number == $ISSUE` (used in Verb 4, and implicitly by any
   verb that edits an existing project item).
-- Everything else (`project_id`, `status_field_id`, each status option id)
-  is resolved once, by `nacl-init`, and stored in `config.yaml → github`.
-  Verbs never call `gh project field-list` at runtime.
+
+Everything else — `project_id`, `status_field_id`, each status option id
+(`status.<key>`), and each status option's display name
+(`status_names.<key>`) — is resolved once, by `nacl-init`, in a single
+`gh project field-list` pass, and stored in `config.yaml → github`. Verbs
+never call `gh project field-list` at runtime.
 
 ## Retry rule
 
-Every verb retries 3 times (2-second back-off between attempts) on non-zero
-exit before HALT, matching the existing `create_task` contract in
-`nacl-tl-intake`.
+Every verb retries 3 times on non-zero exit before HALT, matching the
+existing `create_task` contract in `nacl-tl-intake` (`nacl-tl-intake/SKILL.md`
+Step 6: "Wrap each API call with retry (3 attempts, 2-second back-off between
+attempts)"). Other retry-wrapped calls in that same step (subtask linking,
+summary posting) specify only the 3-attempt count, without a back-off
+figure.
+
+## Degradation rule
+
+If `github.project_id` is empty, the tracker is not configured: every verb
+in this document is a no-op, and the caller reports locally instead. This
+preserves the existing "If YouGile missing → skip task moves, report
+locally" contract verbatim, with the new key (`github.project_id` in place
+of `yougile.project_id`).

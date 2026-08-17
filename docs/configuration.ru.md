@@ -55,6 +55,9 @@ github:
   status:
     dev_done: "dev-done-option-id"
     done: "done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -144,7 +147,7 @@ Remote-доступ идёт через личный отзываемый mTLS-�
 
 Отдельного ключа API-токена в config.yaml нет — аутентификация через `gh` CLI. Требуется scope `project`: `gh auth refresh -s project`.
 
-Поля: `owner`, `repo`, `project_number`, `project_id` (`PVT_...`, разово резолвится `nacl-init`; по этому полю `nacl-init` определяет, настроен ли трекер), `status_field_id` (`PVTSSF_...`); `status.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done` (id опций поля Status); `labels.task_type`, `module`, `source` (имена лейблов, не id); флаги `auto_create_bugs.critical`, `major`, `minor`.
+Поля: `owner`, `repo`, `project_number`, `project_id` (`PVT_...`, разово резолвится `nacl-init`; по этому полю `nacl-init` определяет, настроен ли трекер), `status_field_id` (`PVTSSF_...`); `status.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done` (id опций поля Status); `status_names.*` — те же девять ключей, но с отображаемым именем опции (например, `"Done"`) вместо id; `nacl-init` собирает id и имя за один проход `gh project field-list`, поэтому verb'ы никогда не дёргают `field-list` в рантайме; `labels.task_type`, `module`, `source` (имена лейблов, не id); флаги `auto_create_bugs.critical`, `major`, `minor`.
 
 ### `deploy` (опционально)
 

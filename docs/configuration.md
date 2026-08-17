@@ -73,6 +73,9 @@ github:
   status:
     dev_done: "your-dev-done-option-id"
     done: "your-done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -251,6 +254,7 @@ There is no API token key in config.yaml — authentication is `gh` CLI authenti
 | `status.to_release` | string | no | — | Status option id for verified tasks ready to deploy |
 | `status.reopened` | string | no | — | Status option id for tasks that failed verification |
 | `status.done` | string | no | — | Status option id to move tasks to after successful production deploy |
+| `status_names.*` | string | no | — | Display name (e.g. `"Done"`) for each `status.*` option id above, same nine keys — harvested by `nacl-init` in the same `gh project field-list` pass as the ids, so `list_by_status` never re-fetches names at runtime |
 | `labels.task_type` | object | no | see template | Label names (`task`/`bug`/`feature`) for classifying issue type |
 | `labels.module` | object | no | `{}` | Per-module label names (e.g. `{ frontend: "module:frontend" }`) — read by `nacl-tl-reopened` |
 | `labels.source` | object | no | see template | Label names (`user`/`agent`) for tracking issue origin |

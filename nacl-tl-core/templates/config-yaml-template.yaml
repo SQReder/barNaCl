@@ -94,6 +94,19 @@ github:
     to_release: ""       # Verified, ready to deploy
     reopened: ""         # Failed verification
     done: ""             # Deployed to production
+  # Display names shown on the board for each option above (e.g. "Todo",
+  # "In Progress", "Done"). Harvested by /nacl-init alongside the ids in
+  # the same `gh project field-list` pass, so verbs never re-fetch names.
+  status_names:
+    user_requests: ""
+    backlog: ""
+    in_work: ""
+    dev_done: ""
+    ready_to_test: ""
+    testing: ""
+    to_release: ""
+    reopened: ""
+    done: ""
   # Issue labels replace YouGile stickers. Values are label names, not ids.
   labels:
     task_type:
