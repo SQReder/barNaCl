@@ -8,5 +8,5 @@
   "tag": { "status": "done", "value": "v0.2.0" },
   "graph": { "status": "done", "version": "v0.2.0", "updated": 0 },
   "release": { "status": "done", "url": "https://github.com/ITSalt/project-beta/releases/tag/v0.2.0" },
-  "yougile": { "status": "skipped" }
+  "tracker": { "status": "skipped" }
 }

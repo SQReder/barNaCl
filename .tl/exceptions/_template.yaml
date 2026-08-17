@@ -130,7 +130,7 @@ affected_projects:
 
 followup_task: "<task_id_or_path>"
 # REQUIRED. The follow-up that closes the underlying issue. Either a
-# YouGile/Linear/etc. task id or an in-repo path (e.g. UC-### or
+# GitHub issue number (e.g. #644), Linear id, etc. or an in-repo path (e.g. UC-### or
 # TECH-### or .tl/tasks/<id>/task.md). The release skill surfaces
 # this in the release notes and in `.tl/conductor-state.json` so
 # the carve-out cannot be "forgotten".

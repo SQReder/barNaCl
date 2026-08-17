@@ -52,16 +52,17 @@ docmost:
       space_id: ""           # populate when SA docs space is created
       root_page_id: ""
 
-yougile:
+github:
   # Not configured for this tool. Tool development is tracked in the NaCl framework repo.
   # If a dedicated analyst-tool board is needed later, run /nacl-init again or fill manually:
+  # owner: ""
+  # repo: ""
+  # project_number: 0
   # project_id: ""
-  # project_url: ""
-  # board_id: ""
-  # board_url: ""
-  # api_url: "https://yougile.com/api-v2"
-  # columns: {}
-  # stickers: {}
+  # status_field_id: ""
+  # status: {}
+  # status_names: {}
+  # labels: {}
 
 credentials:
   # Sensitive values — do NOT commit. Read from env at runtime.
