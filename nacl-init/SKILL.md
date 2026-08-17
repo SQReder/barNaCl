@@ -440,36 +440,73 @@ gh project create --owner "$OWNER" --title "$PROJECT_NAME" --format json
 Either command's JSON output carries the project `id` (`PVT_...`) and
 `number` of the chosen/created project.
 
-**Step D: Ensure the Status field has the nine NaCl options**
+**Step D: Ensure the Status field has the nine NaCl stages mapped**
 
 ```bash
 gh project field-list "$NUMBER" --owner "$OWNER" --format json
 ```
-If a single-select field named `Status` already exists, its options are reused —
-only their ids and names are harvested. If any of the nine NaCl stages is
-missing, ask the user before adding it; Projects v2 ships a default `Status`
-field with Todo/In Progress/Done, and silently rewriting someone's board is
-not acceptable. To create a fresh field when none exists:
+This is the query that always produces the payload Step E harvests from —
+run it again (same command) whenever this Step D changes the field, so the
+harvest never reads a payload that predates the change. There are two
+branches:
+
+*Branch 1 — no single-select field named `Status` exists yet.* Create one
+with exactly the nine NaCl option names:
 ```bash
 gh project field-create "$NUMBER" --owner "$OWNER" --name "Status" \
   --data-type SINGLE_SELECT \
   --single-select-options "UserRequests,Backlog,InWork,DevDone,ReadyToTest,Testing,ToRelease,Reopened,Done"
 ```
+Then re-run the `gh project field-list` command above — this second call is
+required, not optional: `field-create`'s own output is not read for ids,
+because its JSON shape has not been observed against a live board and must
+not be guessed. The re-queried payload is the one that contains the new
+field and its nine freshly assigned option ids; each option name is already
+an exact NaCl stage name, so the name↔key mapping is 1:1 and needs no user
+input.
+
+*Branch 2 — a single-select field named `Status` already exists.* Its
+options were not created by `nacl-init` and are whatever the board already
+had (the observed example board has `Todo` / `In Progress` / `Done`) — they
+are reused, never overwritten. The first `field-list` call above already
+has everything needed for this branch: proceed straight to the mapping step
+below without re-querying, unless that mapping step decides to add an
+option (see below), in which case re-run `field-list` once more after the
+add, for the same reason as Branch 1.
+
+**Mapping step (Branch 2 only):** present the field's existing option names
+next to the nine NaCl stage keys, and ask the user to map each stage key to
+one of the existing options, one at a time. Offer a default only for an
+exact (case-insensitive, ignoring surrounding spaces/punctuation) name
+match, e.g. an option literally named `Done` defaults to stage key `done`,
+an option named `Backlog` defaults to `backlog` — do not offer a default
+for a near-miss (`In Progress` is not offered as a default for `in_work`).
+For any stage key the user does not map to an existing option, it is
+**unmapped**: ask whether to add a new option for that stage to the field
+(reusing this same ask-before-adding safeguard from Branch 1 — do not add
+silently, and this is the only mechanism for adding an option, in either
+branch). If the user declines, the stage stays unmapped.
 
 **Step E: Harvest ids and names into config.yaml**
 
-From the same `field-list` JSON (do not call `gh project field-list` a
-second time), take:
+From the field-list payload that reflects the field's final state per Step D
+above (the re-queried one if Step D changed anything, the original one
+otherwise), take:
+```bash
+gh project field-list "$NUMBER" --owner "$OWNER" --format json \
+  --jq '.fields[] | select(.type == "ProjectV2SingleSelectField" and .name == "Status") | {id, options: [.options[] | {id, name}]}'
+```
 - the Status field `id` (a `PVTSSF_...` node id) → `github.status_field_id`
-- for each option, both its `id` and its display `name`:
-  ```bash
-  gh project field-list "$NUMBER" --owner "$OWNER" --format json \
-    --jq '.fields[] | select(.type == "ProjectV2SingleSelectField" and .name == "Status") | {id, options: [.options[] | {id, name}]}'
-  ```
+- for each NaCl stage key that is mapped (Branch 1: all nine, by exact name;
+  Branch 2: whatever the mapping step resolved), the option's `id` →
+  `github.status.<key>` and the option's `name` → `github.status_names.<key>`.
   Each option `id` is a short hex string (e.g. `f75ad846`) — **not** a
-  `PVTSSO_...` node id. Map each option to its NaCl stage key and write the
-  id to `github.status.<key>` and the matching display name to
-  `github.status_names.<key>`.
+  `PVTSSO_...` node id.
+- for each stage key left unmapped (Branch 2 only, user declined to add),
+  leave `github.status.<key>` and `github.status_names.<key>` empty, and
+  say so in the setup summary: verbs that touch that stage will no-op for
+  this board until the key is filled in, matching the degradation rule in
+  `nacl-tl-core/references/tracker-protocol.md`.
 
 From `project list`/`project create` take the project `id` (`PVT_...` →
 `github.project_id`) and `number` (→ `github.project_number`). Write
@@ -875,6 +912,9 @@ Status options: [n]/9 found, [m]/9 created
   Done          → [status_names.done]            ([status.done])
 
 Labels created/verified: [list from github.labels]
+
+Unmapped stages (if any): [list of stage keys left empty — verbs touching
+these will no-op until mapped]
 
 config.yaml → github.* populated.
 
