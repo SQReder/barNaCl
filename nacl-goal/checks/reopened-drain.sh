@@ -1,5 +1,5 @@
-#!/bin/sh
-set -u
+#!/usr/bin/env bash
+set -uo pipefail
 
 # Truth source: GitHub Projects v2 board for the current project.
 # Counts items in the Reopened status, tracks movement, verifies API reachability.
@@ -34,11 +34,18 @@ REOPENED_NAME=$(awk '
   }
 ' "$CONFIG" 2>/dev/null)
 
+# Escape backslash and double-quote so a status name containing either can't
+# break out of the double-quoted jq string literal below (gh's --jq has no
+# separate argument-passing flag to bind a value safely — checked via
+# `gh project item-list --help`, which lists only --format/-q/-L/--owner/
+# --query/-t, none of them a jq-args equivalent).
+ESCAPED_REOPENED_NAME=$(printf '%s' "$REOPENED_NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')
+
 reachable=false
 count=0
 if [ -n "$OWNER" ] && [ -n "$NUMBER" ] && [ -n "$REOPENED_NAME" ] && command -v gh >/dev/null 2>&1; then
   if out=$(gh project item-list "$NUMBER" --owner "$OWNER" --limit 200 --format json \
-             --jq "[.items[] | select(.status == \"$REOPENED_NAME\")] | length" 2>/dev/null); then
+             --jq "[.items[] | select(.status == \"$ESCAPED_REOPENED_NAME\")] | length" 2>/dev/null); then
     case "$out" in
       ''|*[!0-9]*) : ;;  # non-numeric or empty output — leave reachable=false, count=0
       *) reachable=true; count=$out ;;
