@@ -46,6 +46,18 @@ and choose Claude Code or Codex.
 - Claude Code or Codex as the agent runtime. Claude Code CLI:
   `npm install -g @anthropic-ai/claude-code`
 
+Task tracking uses GitHub Issues + Projects v2 through the `gh` CLI.
+Install `gh` (>= 2.90), authenticate, and grant the project scope:
+
+```powershell
+winget install --id GitHub.cli
+gh auth login
+gh auth refresh -s project
+```
+
+No API key is stored by NaCl. Run `/nacl-init` in the project to create or
+select the board and write the ids into `config.yaml`.
+
 ### 2. Clone the repository
 
 ```powershell
@@ -104,7 +116,6 @@ for the canonical procedure across all platforms.
 
 ```powershell
 cd $HOME\NaCl\docmost-sync; npm install; npm run build
-cd $HOME\NaCl\yougile-setup; npm install; npm run build
 ```
 
 ## Common Windows Gotchas

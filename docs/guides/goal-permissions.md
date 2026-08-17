@@ -46,9 +46,9 @@ These actions are permitted within `/nacl-goal` sessions. All other actions not 
 - Graph reads and writes scoped to the current project
 - Branch commits (`git add`, `git commit`, `git checkout -b`)
 - `gh pr create` (create only; merge is universal denylist)
-- YouGile column moves within the current project board
+- GitHub Projects status moves within the current project board
 - File writes within the current workspace (outside secret file paths)
-- Read-only API calls (YouGile reads, Docmost reads, graph queries)
+- Read-only API calls (GitHub Projects reads, Docmost reads, graph queries)
 
 ---
 

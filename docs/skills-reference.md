@@ -107,18 +107,18 @@ TeamLead skills for the full development lifecycle -- from planning through rele
 | `nacl-tl-review` | Code review for completed tasks (BE, FE, or TECH). | `/nacl-tl-review UC101 --be` | `--be`, `--fe` |
 | `nacl-tl-sync` | Verifies BE/FE synchronization for a UC task. Checks API contract compliance, shared types, endpoint matching, DTO consistency. | `/nacl-tl-sync UC101` | — |
 | `nacl-tl-stubs` | Scans codebase for stubs, mocks, and placeholder code. Maintains stub-registry.json with severity tracking. | `/nacl-tl-stubs UC101` | `--final` |
-| `nacl-tl-verify` | Verification orchestrator: code analysis + E2E testing + YouGile reporting. Runs nacl-tl-verify-code first, then nacl-tl-qa if needed. | `/nacl-tl-verify UC101` | `--task`, `--all` |
-| `nacl-tl-verify-code` | Static code analysis to verify implementation correctness. Traces data flow: DB -> service -> route -> hook -> component -> UI. Returns PASS / PASS_NEEDS_E2E / UNVERIFIED / NO_INFRA / RUNNER_BROKEN / BLOCKED / REGRESSION / FAIL. | `/nacl-tl-verify-code UC101` | `--task`, `--files` |
+| `nacl-tl-verify` | Verification orchestrator: code analysis + E2E testing + GitHub Projects reporting. Runs nacl-tl-verify-code first, then nacl-tl-qa if needed. | `/nacl-tl-verify UC101` | `--issue`, `--all` |
+| `nacl-tl-verify-code` | Static code analysis to verify implementation correctness. Traces data flow: DB -> service -> route -> hook -> component -> UI. Returns PASS / PASS_NEEDS_E2E / UNVERIFIED / NO_INFRA / RUNNER_BROKEN / BLOCKED / REGRESSION / FAIL. | `/nacl-tl-verify-code UC101` | `--issue`, `--files` |
 | `nacl-tl-qa` | E2E QA testing for UC tasks using MCP Playwright. Acts as a real user: navigates pages, fills forms, clicks buttons, verifies results. | `/nacl-tl-qa UC101` | — |
 
 ### Shipping
 
 | Skill | Description | Example invocation | Key modifiers |
 |-------|-------------|-------------------|---------------|
-| `nacl-tl-ship` | Commit, push, create PR, and update YouGile after development. Reads git strategy from config.yaml (direct vs feature-branch). | `/nacl-tl-ship` | `--deploy`, `--feature` |
-| `nacl-tl-deploy` | Monitor CI/CD deployment (GitHub Actions), run health checks, update YouGile. Deployment is triggered by git push (nacl-tl-ship), this skill monitors the result. | `/nacl-tl-deploy` | `--staging`, `--production`, `--watch` |
+| `nacl-tl-ship` | Commit, push, create PR, and update GitHub Projects after development. Reads git strategy from config.yaml (direct vs feature-branch). | `/nacl-tl-ship` | `--deploy`, `--feature` |
+| `nacl-tl-deploy` | Monitor CI/CD deployment (GitHub Actions), run health checks, update GitHub Projects. Deployment is triggered by git push (nacl-tl-ship), this skill monitors the result. | `/nacl-tl-deploy` | `--staging`, `--production`, `--watch` |
 | `nacl-tl-deliver` | Delivery orchestrator: push feature branch, wait for CI, verify on staging, health check. Chains nacl-tl-ship, nacl-tl-verify, and nacl-tl-deploy into a single continuous pipeline. | `/nacl-tl-deliver` | `--feature`, `--env` |
-| `nacl-tl-release` | Version bump, git tag, changelog aggregation, release notes, YouGile notification. Run after successful production deployment. | `/nacl-tl-release` | `--major`, `--minor`, `--patch`, `--dry-run`, `--yes` |
+| `nacl-tl-release` | Version bump, git tag, changelog aggregation, release notes, GitHub Projects notification. Run after successful production deployment. | `/nacl-tl-release` | `--major`, `--minor`, `--patch`, `--dry-run`, `--yes` |
 
 ### Fix & Recovery
 
@@ -126,7 +126,7 @@ TeamLead skills for the full development lifecycle -- from planning through rele
 |-------|-------------|-------------------|---------------|
 | `nacl-tl-fix` | Spec-first bug fixing with automatic documentation sync. Auto-detects affected UC/TECH, classifies fix level (L0-L3), updates docs BEFORE code. Writes the regression test (via `nacl-tl-regression-test`) BEFORE applying the fix; reports honest status (`PASS` / `BLOCKED` / `UNVERIFIED` / `NO_INFRA` / `RUNNER_BROKEN` / `REGRESSION`) instead of always claiming `FIX COMPLETE`. | `/nacl-tl-fix "Login button returns 500"` | `--dry-run`, `--l1`, `--auto-ship` |
 | `nacl-tl-regression-test` | Independent regression-test author. Writes a single test against currently-broken code; the test must be RED. Touches only test files, never production code. Refuses on `NO_INFRA`. Invoked by `nacl-tl-fix` Step 6d, but also callable directly. | `/nacl-tl-regression-test "POST /activate returns 400 on empty body"` | — |
-| `nacl-tl-reopened` | Process tasks from YouGile Reopened column (failed verification/QA). Reads tester feedback, diagnoses root cause, fixes via nacl-tl-fix, ships via nacl-tl-ship. | `/nacl-tl-reopened` | `--task`, `--all`, `--yes`, `--auto-ship`, `--dry-run` |
+| `nacl-tl-reopened` | Process tasks from the GitHub Projects Reopened status (failed verification/QA). Reads tester feedback, diagnoses root cause, fixes via nacl-tl-fix, ships via nacl-tl-ship. | `/nacl-tl-reopened` | `--issue`, `--all`, `--yes`, `--auto-ship`, `--dry-run` |
 | `nacl-tl-diagnose` | Project health diagnostic -- analyzes git history, documentation drift, code health, and regression patterns. Produces DIAGNOSTIC-REPORT.md. | `/nacl-tl-diagnose` | `--since`, `--focus` |
 | `nacl-tl-hotfix` | Emergency hotfix to main: stash/cherry-pick changes, create hotfix branch from main, validate, open PR with auto-merge, restore source branch. | `/nacl-tl-hotfix --apply` | `--apply`, `--cherry-pick`, `--push-direct-to-main`, `--rebase-feature`, `--dry-run`, `--yes` |
 | `nacl-tl-reconcile` | Emergency documentation-code reconciliation. Brings all docs in sync with current code state using nacl-tl-diagnose report and SA skills. | `/nacl-tl-reconcile` | `--report`, `--scope`, `--dry-run` |

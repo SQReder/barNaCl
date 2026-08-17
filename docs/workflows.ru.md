@@ -83,7 +83,7 @@ Push → PR → ожидание CI → верификация на staging (E2E
 /nacl-tl-release
 ```
 
-Полный пайплайн релиза. При `feature-branch` стратегии: собирает верифицированные PR (из YouGile "ToRelease" или GitHub), мержит их в `main` с подтверждением пользователя, ждёт CI на production, проверяет health check, затем bump версии, git tag, release notes и уведомление YouGile. При `direct` стратегии шаги мержа и деплоя пропускаются автоматически.
+Полный пайплайн релиза. При `feature-branch` стратегии: собирает верифицированные PR (из статуса "ToRelease" в GitHub Projects), мержит их в `main` с подтверждением пользователя, ждёт CI на production, проверяет health check, затем bump версии, git tag, release notes и уведомление GitHub Projects. При `direct` стратегии шаги мержа и деплоя пропускаются автоматически.
 
 Мерж конкретных PR:
 ```

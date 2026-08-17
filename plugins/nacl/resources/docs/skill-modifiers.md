@@ -55,7 +55,8 @@ These flags appear across multiple TL skills. When designing a new skill, reuse 
 |------|---------|---------|
 | `--wave N` | Limit to wave number N | `nacl-tl-next`, `nacl-tl-full` |
 | `--feature FR-NNN` | Limit to a feature request | `nacl-tl-ship`, `nacl-tl-plan`, `nacl-tl-full`, `nacl-tl-conductor`, `nacl-tl-deliver` |
-| `--task UC###` or `CODE` | Limit to a single task | `nacl-tl-full`, `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
+| `--task UC###` | Limit to a single task | `nacl-tl-full` |
+| `--issue N` | Limit to a single GitHub issue | `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
 | `--pr N,N` | Specific PR numbers | `nacl-tl-release` |
 | `--items X,Y,Z` | Comma-separated item list | `nacl-tl-conductor` |
 | `--branch <name>` | Explicit branch name | `nacl-tl-conductor`, `nacl-tl-deliver` |
@@ -378,16 +379,16 @@ Invoked as: `/nacl-tl-stubs UC###` or `/nacl-tl-stubs --final`
 
 | Flag | Description |
 |------|-------------|
-| `--task CODE` | Verify by YouGile task code (e.g., `ELE-644`) |
-| `--all` | Verify all tasks from YouGile ReadyToTest column |
+| `--issue N` | Verify by GitHub issue number (e.g., `644`) |
+| `--all` | Verify all tasks from the GitHub Projects ReadyToTest status |
 
-Invoked as: `/nacl-tl-verify UC028`, `/nacl-tl-verify --task ELE-644`, or `/nacl-tl-verify --all`
+Invoked as: `/nacl-tl-verify UC028`, `/nacl-tl-verify --issue 644`, or `/nacl-tl-verify --all`
 
 #### nacl-tl-verify-code
 
 | Flag | Description |
 |------|-------------|
-| `--task CODE` | Verify by YouGile task code |
+| `--issue N` | Verify by GitHub issue number |
 | `--files <path>` | Verify specific files |
 
 Invoked as: `/nacl-tl-verify-code UC028` or `/nacl-tl-verify-code --files src/routes/analytics.ts`
@@ -446,8 +447,8 @@ Invoked as: `/nacl-tl-fix "description"` or `/nacl-tl-fix --dry-run "description
 
 | Flag | Description |
 |------|-------------|
-| `--task CODE` | Process specific YouGile task (e.g., `ELE-644`) |
-| `--all` | Process all tasks in Reopened column |
+| `--issue N` | Process specific issue (e.g., `644`) |
+| `--all` | Process all tasks in the Reopened status |
 | `--yes` | Skip confirmation gates |
 | `--auto-ship` | After fix, auto-ship (passes through to nacl-tl-fix) |
 | `--dry-run` | Fetch + context + plan only, no changes |
@@ -517,7 +518,7 @@ No user-facing modifiers. Invoked as: `/nacl-tl-docs UC###`
 | `/nacl-goal wave:<N>` | Preview: finish Wave N (Tier M) — `nacl-tl-full` work |
 | `/nacl-goal fix:<BUG-NNN>` | Preview: drive a bug fix to GREEN (Tier S) — `nacl-tl-fix` work |
 | `/nacl-goal validate:module:<MOD-ID>` | Preview: turn all L1–L13 validators GREEN, plus XL6-XL9 when the module has a BA layer (Tier S) |
-| `/nacl-goal reopened-drain` | Preview: drain the Reopened YouGile column (Tier M) |
+| `/nacl-goal reopened-drain` | Preview: drain the Reopened GitHub Projects status (Tier M) |
 | `/nacl-goal intake` | **2.10.1, autonomous by default.** Ingests free-text/image intent, classifies into BUG/TASK/FEATURE_SMALL atoms, runs them on one feature branch → one PR, drives CI to a healthy staging stand. Unitary by design (refuses goals needing a module split). |
 | `/nacl-goal conduct` | **2.18.0, autonomous by default.** Sibling of `intake` for goals spanning several unrelated modules: materializes the split as per-module clusters, each shipping its own PR, wave-ordered by cross-cluster dependencies. |
 | `/nacl-goal custom "<condition>" --check-script=<path> --tier=<T> --description=<…>` | Custom alias with user-supplied check script |
@@ -588,7 +589,8 @@ Which flags work on which skills. Only flags appearing on 2+ skills are shown.
 | `--dry-run` | | x | x | x | x | | | | | | x | x | x | | | x | | | | | | x |
 | `--continue` | | | x | x | x | | | | | | | | | | | | | | | | | |
 | `--feature` | x | | | | | | | x | x | x | | | | | | | | | | | | |
-| `--task` | | | | | | | | x | | | | x | | x | x | | | | | | | |
+| `--task` | | | | | | | | x | | | | | | | | | | | | | | |
+| `--issue N` | | | | | | | | | | | | x | | x | x | | | | | | | |
 | `--wave N` | | | | | | x | | x | | | | | | | | | | | | | | |
 | `--all` | | | | | | | | | | | | x | | x | | | | | | | | |
 | `--branch` | | | | | | | | | x | x | | | | | | | | | | | | |

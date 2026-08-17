@@ -101,9 +101,10 @@ gone.
 | Staging URL | `deploy.staging.url` > no default |
 | Health endpoint | `deploy.staging.health_endpoint` > fallback `/api/health` |
 | CI platform | `deploy.ci_platform` > detect from `.github/workflows/` |
-| YouGile columns | `yougile.columns.*` |
+| GitHub statuses | `github.status.*` |
+| Tracker verbs | `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
-If config.yaml missing → use fallback defaults. If YouGile missing → skip task moves.
+If config.yaml missing → use fallback defaults. If GitHub Projects is not configured → skip status moves.
 
 ---
 
@@ -244,7 +245,7 @@ Persists delivery progress for resumption:
      wrapper writes `pr.json` from the result; CI runs once, on the full
      batch.
 
-3. YouGile: post ship notification to task chat (if configured)
+3. GitHub Projects: post ship notification to the issue thread (if configured)
 
 4. Update delivery-status.json: `ship.status = "done"`, record commit hash, PR URL
 
@@ -356,7 +357,7 @@ Step 4 proceeds as below in every standard delivery:
    - PASS: UC verified on staging
    - FAIL: UC has issues (code analysis or E2E failure)
 
-4. YouGile transitions (handled by nacl-tl-verify):
+4. GitHub Projects status transitions (handled by nacl-tl-verify):
    - PASS: DevDone → Testing → ToRelease
    - FAIL: DevDone → Testing → Reopened
 
@@ -616,7 +617,7 @@ no inline opt-out.
      NOT replace the W3 `PROD_GOLDEN_PATH` evidence requirement at
      the release-time gate.
 
-4. YouGile: post deployment confirmation to task chat (if configured)
+4. GitHub Projects: post deployment confirmation to the issue thread (if configured)
 
 5. Update delivery-status.json: `deploy.status = "done"`, `"unhealthy_override"`,
    or HALT before reaching this step on default-no-override path
@@ -730,7 +731,7 @@ Deploy:
 Graph:
   IntakeItems updated: FAM-58 → delivered (gated on PASS)
 
-YouGile: tasks moved to ToRelease
+GitHub Projects: issues moved to ToRelease
 
 Headline selection (W4-blocking-release strict):
   DELIVER COMPLETE
@@ -789,7 +790,7 @@ Graph:
   FAM-58: updated (delivered)
   WARN: Neo4j unavailable for FAM-59 — reconcile later
 
-YouGile:
+GitHub Projects:
   UC028: → ToRelease
   UC029: → Reopened
 
@@ -845,7 +846,7 @@ When `--env production` is specified, additional safety checks:
 
 4. Health check uses `deploy.production.url` + `deploy.production.health_endpoint`
 
-5. YouGile: move tasks from ToRelease → Done
+5. GitHub Projects: move issues from ToRelease → Done
 
 ---
 
@@ -899,7 +900,7 @@ nacl-tl-deliver internally:
 
 ## References
 
-- `config.yaml` → git strategy, deploy settings, yougile
+- `config.yaml` → git strategy, deploy settings, github
 - `.tl/conductor-state.json` → which UCs to verify (from conductor); also source of intakeItemIds
 - `.tl/delivery-status.json` → delivery state (created by this skill)
 - `.tl/feature-requests/FR-NNN.md` → feature scope; also source of intakeItemIds

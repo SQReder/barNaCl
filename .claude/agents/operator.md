@@ -25,7 +25,7 @@ and config.yaml settings without deviation.
 - CI/CD monitoring: GitHub Actions status, health checks
 - Release management: version bump, git tag, changelog generation
 - Graph publishing: Neo4j -> Markdown/Excalidraw -> Docmost
-- YouGile task management: column moves, chat messages
+- GitHub Projects task management: status moves, issue comments
 
 ## Constraints
 

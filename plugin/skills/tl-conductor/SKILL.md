@@ -113,10 +113,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/nacl-core/SKILL.md` for:
 | Branch prefix | `git.branch_prefix` > fallback `"feature/"` |
 | Build command | `modules.[name].build_cmd` > fallback `npm run build` |
 | Test command | `modules.[name].test_cmd` > fallback `npm test` |
-| YouGile columns | `yougile.columns.*` |
+| GitHub statuses | `github.status.*` |
 | Deploy config | `deploy.staging.*` |
+| Tracker verbs | `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
-If config.yaml missing -> use fallback defaults. If YouGile missing -> skip task moves.
+If config.yaml missing -> use fallback defaults. If GitHub Projects is not configured -> skip status moves.
 
 ---
 
@@ -159,7 +160,7 @@ Conductor persists its state for resumption:
 
 ### Phase 0: INIT
 
-1. Read `config.yaml` (git strategy, modules, yougile)
+1. Read `config.yaml` (git strategy, modules, github)
 2. Check for existing `.tl/conductor-state.json`:
    - If exists -> **RESUME MODE** (see Resumption section below)
    - If not -> fresh start
@@ -940,7 +941,7 @@ Delivery:
   Verify: PASS (code analysis + E2E)
   Deploy: staging healthy (https://staging.example.com)
 
-YouGile: completed tasks -> ToRelease
+GitHub Projects: completed issues -> ToRelease
 
 Graph: Task nodes updated (3 done, 1 failed)
 
@@ -1055,9 +1056,9 @@ phase = "complete":
 
 ---
 
-## YouGile Integration
+## GitHub Projects Integration
 
-| Phase | Column Transition | Actor |
+| Phase | Status Transition | Actor |
 |-------|------------------|-------|
 | Phase 0 (init) | UserRequests -> Backlog | nacl-tl-intake (before conductor) |
 | Phase 3 (dev start) | Backlog -> InWork | conductor (or nacl-tl-full internally) |
@@ -1067,7 +1068,7 @@ phase = "complete":
 | Phase 5 (verify fail) | Testing -> Reopened | nacl-tl-verify (inside nacl-tl-deliver) |
 | Phase 6 (release) | ToRelease -> Done | nacl-tl-release (merges PRs, verifies deploy, tags version) |
 
-Conductor does NOT directly move YouGile tasks. It delegates to sub-skills that handle their own YouGile transitions. Conductor only reads YouGile state for awareness.
+Conductor does NOT directly move GitHub Projects issues. It delegates to sub-skills that handle their own GitHub Projects transitions. Conductor only reads GitHub Projects state for awareness.
 
 ---
 
@@ -1105,7 +1106,7 @@ nacl-tl-conductor is the process manager that ties everything together.
 - Write or review code (delegates to nacl-tl-dev-be/fe via nacl-tl-full)
 - Run tests (delegates to nacl-tl-full, nacl-tl-verify)
 - Create specifications (delegates to nacl-sa-feature via nacl-tl-intake)
-- Move YouGile tasks (delegates to sub-skills)
+- Move GitHub Projects issues (delegates to sub-skills)
 - Query Neo4j during development (nacl-tl-full and nacl-tl-plan handle that)
 
 ### What conductor DOES do:
@@ -1159,7 +1160,7 @@ If `mcp__neo4j__write-cypher` fails when updating Task node status:
 
 ## References
 
-- `config.yaml` -> git strategy, modules, deploy, yougile
+- `config.yaml` -> git strategy, modules, deploy, github
 - `.tl/master-plan.md` -> wave structure, task dependencies
 - `.tl/status.json` -> per-UC phase tracking
 - `.tl/conductor-state.json` -> conductor's own state (created by this skill)

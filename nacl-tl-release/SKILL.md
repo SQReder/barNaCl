@@ -4,7 +4,7 @@ model: sonnet
 effort: low
 description: |
   Full release pipeline: merge verified PRs to main, wait for production CI,
-  health check, version bump, git tag, changelog, GitHub release, YouGile notification.
+  health check, version bump, git tag, changelog, GitHub release, GitHub Projects notification.
   Use when: create release, bump version, merge and release, generate release notes,
   tag version, or the user says "/nacl-tl-release".
 ---
@@ -42,7 +42,7 @@ making the audit mandatory and visible.
 
 ## Your Role
 
-You execute the full release pipeline: merge verified feature branch PRs into main, verify production deployment, bump version, create git tag, aggregate changelog into release notes, and notify stakeholders via YouGile.
+You execute the full release pipeline: merge verified feature branch PRs into main, verify production deployment, bump version, create git tag, aggregate changelog into release notes, and notify stakeholders via GitHub Projects.
 
 ## Key Principle
 
@@ -108,10 +108,11 @@ flag, and is loudly recorded in `release-status.json` +
 | Health endpoint | `deploy.production.health_endpoint` > fallback `"/api/health"` |
 | CI timeout | `deploy.production.ci_timeout` > fallback `600` (seconds) |
 | CI platform | `deploy.ci_platform` > detect from `.github/workflows/` |
-| YouGile to_release column | `yougile.columns.to_release` |
-| YouGile done column | `yougile.columns.done` |
+| GitHub to_release status | `github.status.to_release` |
+| GitHub done status | `github.status.done` |
+| Tracker verbs | `nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
-If config.yaml missing → use all fallback defaults. If YouGile missing → skip task discovery and moves.
+If config.yaml missing → use all fallback defaults. If GitHub Projects is not configured → skip task discovery and moves.
 
 ---
 
@@ -140,7 +141,7 @@ Persists release progress for resumption:
   },
   "graph": { "status": "pending", "baseline": null },
   "release": { "status": "pending" },
-  "yougile": { "status": "pending" }
+  "tracker": { "status": "pending" }
 }
 ```
 
@@ -575,8 +576,8 @@ deploys from `tag`. Neither topology runs both, and neither runs neither.
 
 Find open PRs targeting `{main_branch}` that are ready for release.
 
-**Source A — YouGile (if configured):**
-Query tasks in `yougile.columns.to_release`. For each task, extract the PR URL from the task chat (posted by `nacl-tl-ship` / `nacl-tl-deliver`).
+**Source A — GitHub Projects (if configured):**
+`tracker.list_by_status("to_release")`. For each issue, extract the PR URL from the issue thread (posted by `nacl-tl-ship` / `nacl-tl-deliver`).
 
 **Source B — GitHub (fallback or supplemental):**
 ```bash
@@ -1342,11 +1343,11 @@ EOF
 
 If `deploy.production.url` is set in config.yaml, include it in the release notes body.
 
-### Step 9: YOUGILE NOTIFICATION
+### Step 9: GITHUB PROJECTS NOTIFICATION
 
-If YouGile configured:
+If GitHub Projects configured:
 
-1. Post release notes to the board (or a dedicated channel task):
+1. Post release notes to the GitHub Projects board (or a dedicated channel task):
    ```
    Release v1.3.0 — Analytics Funnel Dashboard
 
@@ -1363,9 +1364,9 @@ If YouGile configured:
    Tag: v1.3.0
    ```
 
-2. Move all feature tasks from ToRelease to Done (if not already)
+2. `tracker.set_status(<issue>, config.github.status.done)` for all feature issues still in ToRelease
 
-3. Close parent UserRequest cards (if all subtasks are Done)
+3. Close parent UserRequest issues (if all subtasks are Done)
 
 ---
 
@@ -1402,7 +1403,7 @@ On start, if `.tl/release-status.json` exists:
    tag.status != "done"         → resume from Step 6
    graph.status != "done"       → resume from Step 7
    release.status != "done"     → resume from Step 8
-   yougile.status != "done"     → resume from Step 9
+   tracker.status != "done"     → resume from Step 9
    all done                     → show report
    ```
 
@@ -1501,9 +1502,9 @@ Release: https://github.com/org/repo/releases/tag/v1.3.0
 Changelog:
   2 features, 0 bug fixes
 
-YouGile:
+GitHub Projects:
   Release notes posted
-  Tasks closed: UC-028, UC-029
+  Issues closed: UC-028, UC-029
 
 Risk reminders:
   RISK-014 (hotfix, opened 2026-08-02) — UC-028: payment webhook retry storm under provider outage
@@ -1643,9 +1644,9 @@ Risk reminders: none
 
 ## References
 
-- `config.yaml` → git strategy, merge method, deploy settings, yougile
+- `config.yaml` → git strategy, merge method, deploy settings, github
 - `.tl/changelog.md` — source for release notes
 - `.tl/release-status.json` — release state (created by this skill)
 - `config.yaml` → deploy.production.url — link in release notes
-- `config.yaml` → yougile — for notifications and PR discovery
+- `config.yaml` → github — for notifications and PR discovery
 - `mcp__neo4j__write-cypher` → stamps IntakeItem nodes with release version (Step 7)

@@ -12,7 +12,7 @@ body:
         - TL (TeamLead)
         - Utility (nacl-core, nacl-render, nacl-publish, nacl-init)
         - Infrastructure (graph-infra)
-        - CLI Tools (docmost-sync, yougile-setup)
+        - CLI Tools (docmost-sync)
     validations:
       required: true
   - type: input

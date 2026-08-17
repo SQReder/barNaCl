@@ -530,38 +530,38 @@ rsync -avz "$REPORT_DIR/" \
 ```
 Report URL: `https://${config.reports.domain}/$(basename $REPORT_DIR)/qa-report.html`
 
-### Step 5d: Create bug tasks in YouGile (if configured)
+### Step 5d: Create bug issues in GitHub Projects (if configured)
 
-If bugs were found AND YouGile is configured (`config.yaml → yougile`):
+If bugs were found AND GitHub Projects is configured (`config.yaml → github`):
 
 **Threshold from config.yaml:**
 ```yaml
-yougile:
+github:
   auto_create_bugs:
     critical: true    # always (cannot be disabled)
-    major: true       # default: create tasks
+    major: true       # default: create issues
     minor: false      # default: skip (noise reduction)
 ```
 
 If `auto_create_bugs` section is missing → use defaults above.
 
 **For each bug meeting the threshold:**
-1. Create a task in the **Reopened** column:
+1. Create an issue in the **Reopened** status:
    ```
-   create_task(
+   tracker.create_task(
      title: "[BUG-NNN] UC###: short description",
-     columnId: config.yougile.columns.reopened,
-     description: "Severity: MAJOR\nFound by: /nacl-tl-qa UC###\n\nDescription: ...\nExpected: ...\nActual: ...\nScreenshot: step-NN.png",
-     stickers: { task_type: "bug", module: detected_module, source: "agent" }
+     body: "Severity: MAJOR\nFound by: /nacl-tl-qa UC###\n\nDescription: ...\nExpected: ...\nActual: ...\nScreenshot: step-NN.png",
+     labels: { task_type: "bug", module: detected_module, source: "agent" },
+     status_key: "reopened"
    )
    ```
-2. If parent UC task exists in YouGile → link as subtask:
-   ```
-   add_subtask(parentTaskId: UC_task_id, childTaskId: bug_task_id)
-   ```
-3. Report to user: "Created N bug tasks in YouGile (Reopened column)"
+2. If a parent UC issue exists → link as subtask (see
+   `nacl-tl-core/references/tracker-protocol.md` § Subtask linking):
+   append `- [ ] #<bug_issue_number>` under `### Subtasks` in the parent
+   issue body.
+3. Report to user: "Created N bug issues in GitHub Projects (Reopened status)"
 
-**If YouGile not configured → skip, bugs only in qa-report.**
+**If GitHub Projects not configured → skip, bugs only in qa-report.**
 
 ---
 

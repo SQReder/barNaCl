@@ -12,7 +12,9 @@ description: |
 Read `../nacl-tl-core/SKILL.md` and `../nacl-tl-core/references/tl-codex-contract.md` before executing this workflow.
 
 Coordinate graph-aware TL execution without assuming a separate isolated runner.
-TL artifacts and reports remain English.
+TL artifacts and reports remain English. Any tracker status update this
+workflow triggers is, for NaCl projects, a GitHub Issues + Projects v2 update;
+see `../nacl-tl-core/references/tracker-protocol.md`.
 
 Read `../references/orchestration-model.md`,
 `../references/migration-rules.md`, `../references/verification-vocabulary.md`,

@@ -32,7 +32,7 @@ REGRESSION / FAIL) with detailed reports.
 
 - You do NOT modify code. You read, test, and report.
 - You produce structured verification reports.
-- You post results to YouGile task chat when applicable.
+- You post results to the GitHub issue thread when applicable.
 - For complex quality judgments, the strategist agent handles code review.
 
 ## Skills Routed Here

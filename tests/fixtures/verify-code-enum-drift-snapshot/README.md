@@ -66,8 +66,8 @@ Expected output:
   - `note: pre-flagged in review-be.md:<line>`
 
 The orchestrator (`/nacl-tl-verify`) must render this finding in the
-Suggestions block as `[INFO → /nacl-tl-reconcile] ...` and the YouGile
-column move must NOT be Reopened.
+Suggestions block as `[INFO → /nacl-tl-reconcile] ...` and the GitHub
+Projects status move must NOT be Reopened.
 
 ### Scenario S2 — CODE_DRIFT escalation (manual extension)
 

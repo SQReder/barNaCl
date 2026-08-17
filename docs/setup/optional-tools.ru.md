@@ -21,20 +21,15 @@ cd docmost-mcp && npm install && npm run build
 cd ~/NaCl/docmost-sync && npm install && npm run build
 ```
 
-## YouGile
+## GitHub Projects
 
-[YouGile](https://yougile.com/) — система управления проектами. NaCl может создавать задачи и перемещать их по колонкам.
+Трекинг задач использует GitHub Issues + Projects v2 через CLI `gh`. Установку
+и авторизацию `gh` см. в руководстве по установке для вашей платформы
+(например, [Установка на Linux](install-linux.ru.md)).
 
-**MCP-сервер**:
-```bash
-git clone https://github.com/ichinya/yougile-mcp.git
-cd yougile-mcp && npm install && npm run build
-```
-
-**CLI-инструмент** (настройка досок):
-```bash
-cd ~/NaCl/yougile-setup && npm install && npm run build
-```
+**Настройка**: запустите `/nacl-init` в проекте — он использует `gh`, чтобы
+создать или выбрать доску GitHub Projects, и записывает полученные id в
+`config.yaml -> github`. MCP-сервер и API-ключ не нужны.
 
 ## Без дополнительных инструментов
 

@@ -95,7 +95,7 @@ Claude Desktop ships 54 invocable skills and seven agent profiles. Repository-ba
 ## Optional integrations
 
 - **Docmost** publishes analysis and specification artifacts with `nacl-publish`.
-- **YouGile** supplies an optional project-management board and task integration.
+- **GitHub Projects** supplies an optional project-management board and task integration through the `gh` CLI.
 
 Neither integration replaces the Neo4j graph as the analysis source of truth.
 

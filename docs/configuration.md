@@ -64,13 +64,18 @@ graph:
   container_prefix: "my-project"
   boards_dir: "graph-infra/boards"
 
-yougile:
-  api_base: "https://yougile.com/api-v2"
-  project_id: "your-project-id"
-  board_id: "your-board-id"
-  columns:
-    dev_done: "column-id-for-dev-done"
-    done: "column-id-for-done"
+github:
+  owner: "your-org-or-user"
+  repo: "your-org-or-user/your-repo"
+  project_number: 3
+  project_id: "PVT_your-project-node-id"
+  status_field_id: "PVTSSF_your-status-field-id"
+  status:
+    dev_done: "your-dev-done-option-id"
+    done: "your-done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -105,7 +110,7 @@ vps:
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `id` | string | no | auto-slugified from `name` | Stable project identifier (lowercased, spaces→hyphens, `[a-z0-9_-]` only). Registered in the analyst-tool project registry (Step 2d). If `config.yaml` exists but lacks `id`, `/nacl-init` injects it automatically (Migration check E) |
-| `name` | string | yes | — | Human-readable project name, used in reports and YouGile messages |
+| `name` | string | yes | — | Human-readable project name, used in reports and GitHub issue messages |
 | `stack` | string | no | — | Technology stack description, included in context for dev skills |
 | `description` | string | no | — | Short project description, included in context for dev skills |
 
@@ -227,32 +232,35 @@ unavailable, initialization and connection fail closed; there is no demo/default
 
 ---
 
-### `yougile` (optional)
+### `github` (optional)
 
-YouGile integration for task tracking. If omitted, ship/deploy skills skip task moves and just report locally.
+GitHub Issues + Projects v2 integration for task tracking. If omitted, ship/deploy skills skip status moves and just report locally.
 
-The API token is **not** a config.yaml key — it is supplied via the `YOUGILE_API_KEY` environment variable to the YouGile MCP server (`nacl-init` locates it with `grep -r "YOUGILE_API_KEY" ~/.claude.json`).
+There is no API token key in config.yaml — authentication is `gh` CLI authentication. The `project` scope is required: `gh auth refresh -s project`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `api_base` | string | no | `https://yougile.com/api-v2` | YouGile API base URL |
-| `project_id` | string | yes | — | YouGile project identifier |
-| `board_id` | string | yes | — | YouGile board identifier; `nacl-init` checks this to decide whether YouGile is configured |
-| `columns.user_requests` | string | no | — | Column where the user/client creates cards |
-| `columns.backlog` | string | no | — | Column where the agent decomposes cards into tasks |
-| `columns.in_work` | string | no | — | Column for tasks picked up for development |
-| `columns.dev_done` | string | no | — | Column ID to move tasks to after `nacl-tl-ship` |
-| `columns.ready_to_test` | string | no | — | Column for tasks ready for verification |
-| `columns.testing` | string | no | — | Column for tasks under agent verification |
-| `columns.to_release` | string | no | — | Column for verified tasks ready to deploy |
-| `columns.reopened` | string | no | — | Column for tasks that failed verification |
-| `columns.done` | string | no | — | Column ID to move tasks to after successful production deploy |
-| `stickers.task_type` | object | no | — | Sticker id + states (`task`/`bug`/`feature`) for classifying card type |
-| `stickers.module` | object | no | — | Sticker id + per-module states (e.g. `{ frontend: "id", backend: "id" }`) — read by `nacl-tl-reopened` |
-| `stickers.source` | object | no | — | Sticker id + states (`user`/`agent`) for tracking card origin |
-| `auto_create_bugs.critical` | boolean | no | `true` | Always create a bug task on critical QA findings (cannot disable) |
-| `auto_create_bugs.major` | boolean | no | `true` | Create a bug task (Reopened column) on major QA findings |
-| `auto_create_bugs.minor` | boolean | no | `false` | Create a bug task on minor QA findings |
+| `owner` | string | yes | — | Login that owns the project (user or org) |
+| `repo` | string | yes | — | `owner/name` — the repo where issues live |
+| `project_number` | number | yes | — | Projects v2 number, from the project URL |
+| `project_id` | string | yes | — | `PVT_...` node id, resolved once by `nacl-init`; the key `nacl-init` checks to decide whether the tracker is configured |
+| `status_field_id` | string | yes | — | `PVTSSF_...` id of the single-select "Status" field |
+| `status.user_requests` | string | no | — | Status option id where the user/client creates issues |
+| `status.backlog` | string | no | — | Status option id where the agent decomposes issues into tasks |
+| `status.in_work` | string | no | — | Status option id for tasks picked up for development |
+| `status.dev_done` | string | no | — | Status option id to move tasks to after `nacl-tl-ship` |
+| `status.ready_to_test` | string | no | — | Status option id for tasks ready for verification |
+| `status.testing` | string | no | — | Status option id for tasks under agent verification |
+| `status.to_release` | string | no | — | Status option id for verified tasks ready to deploy |
+| `status.reopened` | string | no | — | Status option id for tasks that failed verification |
+| `status.done` | string | no | — | Status option id to move tasks to after successful production deploy |
+| `status_names.*` | string | no | — | Display name (e.g. `"Done"`) for each `status.*` option id above, same nine keys — harvested by `nacl-init` in the same `gh project field-list` pass as the ids, so `list_by_status` never re-fetches names at runtime |
+| `labels.task_type` | object | no | see template | Label names (`task`/`bug`/`feature`) for classifying issue type |
+| `labels.module` | object | no | `{}` | Per-module label names (e.g. `{ frontend: "module:frontend" }`) — read by `nacl-tl-reopened` |
+| `labels.source` | object | no | see template | Label names (`user`/`agent`) for tracking issue origin |
+| `auto_create_bugs.critical` | boolean | no | `true` | Always create a bug issue on critical QA findings (cannot disable) |
+| `auto_create_bugs.major` | boolean | no | `true` | Create a bug issue (`reopened` status) on major QA findings |
+| `auto_create_bugs.minor` | boolean | no | `false` | Create a bug issue on minor QA findings |
 
 ---
 
@@ -405,7 +413,7 @@ they are never package data or committed config.
 
 ## Minimal Configs
 
-**TL-only project (no graph, no YouGile):**
+**TL-only project (no graph, no GitHub Projects):**
 
 ```yaml
 project:

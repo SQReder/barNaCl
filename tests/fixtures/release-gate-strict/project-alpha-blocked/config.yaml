@@ -31,7 +31,7 @@ deploy:
     ci_timeout: 600
   ci_platform: github_actions
 
-yougile:
-  columns:
+github:
+  status:
     to_release: "ToRelease"
     done: "Done"

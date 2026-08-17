@@ -175,14 +175,14 @@ tier                    M
 check_script            nacl-goal/checks/reopened-drain.sh
 check_script_args_schema
   no positional args.
-  optional flag: --board=<BOARD-ID>    defaults to current project
+  optional flag: --board=<PROJECT-NUMBER>    defaults to current project
 expected_evidence_keys
-  - reopened_count               # int — items currently in Reopened column
+  - reopened_count               # int — items currently in Reopened status
   - drained_this_run             # int — items moved out of Reopened since --start
   - bugs_pending                 # int — items waiting for nacl-tl-fix
   - in_review_count              # int — items moved to Review/QA this run
   - new_arrivals_this_turn       # int — items moved INTO Reopened this turn
-  - youGile_api_reachable        # bool
+  - tracker_api_reachable        # bool
 result_decision_rule
   GOAL_OK
     when reopened_count == 0
@@ -191,7 +191,7 @@ result_decision_rule
   GOAL_NOT_OK
     default
   GOAL_BLOCKED
-    when youGile_api_reachable == false for 2 consecutive turns
+    when tracker_api_reachable == false for 2 consecutive turns
     OR same item has been stuck in Reopened for 4 consecutive turns
       with no nacl-tl-fix invocation
     OR probe-stop-signals.sh emitted any blocker

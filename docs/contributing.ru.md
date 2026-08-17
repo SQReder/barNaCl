@@ -125,7 +125,7 @@ CI (`.github/workflows/build-plugin.yml`) запускает
 
 ## Стиль кода (CLI-инструменты)
 
-Для изменений в `docmost-sync/` или `yougile-setup/`:
+Для изменений в `docmost-sync/`:
 
 - TypeScript с ESM-модулями
 - Билд должен проходить: `npm ci && npm run build`

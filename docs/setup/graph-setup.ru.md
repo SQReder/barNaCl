@@ -206,4 +206,4 @@ volumes. `project_scope` выбирает его маршрут и фиксир�
 ## Что дальше
 
 - [Быстрый старт](../quickstart.ru.md) — инициализируйте первый проект.
-- [Опциональные инструменты](optional-tools.md) — Docmost и YouGile.
+- [Опциональные инструменты](optional-tools.md) — Docmost и GitHub Projects.

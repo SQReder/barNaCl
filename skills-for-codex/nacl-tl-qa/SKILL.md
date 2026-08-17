@@ -149,7 +149,9 @@ mark any other stage as `NOT_RUN`. It is NOT a bulk QA bypass.
 - Evidence must include the executed scenario, observed result, and any
   screenshot, log, or trace available from the tooling.
 - Acceptance criteria that are not exercised must be listed as unverified.
-- Tracker, graph, and report writes require confirmation and read-back.
+- Tracker, graph, and report writes require confirmation and read-back. For
+  NaCl projects the tracker is GitHub Issues + Projects v2; see
+  `../nacl-tl-core/references/tracker-protocol.md`.
 - Under `/nacl-goal conduct` (2.18.0, Claude-runtime only) this skill is the
   per-cluster E2E gate inside a BOUNDED loop: CRITICAL / MAJOR-in-main-flow bugs
   drive up to 3 fix-and-retest iterations per cluster, MINOR bugs are deferred.

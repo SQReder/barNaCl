@@ -3,9 +3,9 @@ name: nacl-tl-verify
 model: sonnet
 effort: medium
 description: |
-  Verification orchestrator: code analysis + E2E testing + YouGile reporting.
+  Verification orchestrator: code analysis + E2E testing + GitHub Projects reporting.
   Runs /nacl-tl-verify-code first (cheap, catches 60%+ issues), then /nacl-tl-qa if needed.
-  Posts verification reports to YouGile task chat. Moves tasks through columns.
+  Posts verification reports to the issue thread. Moves tasks through statuses.
   Use when: verify task, run verification, test implementation, QA check,
   or the user says "/nacl-tl-verify".
 ---
@@ -19,7 +19,7 @@ description: |
   (`kind`, `routedTo`, `note`) used only for the Suggestions rendering
   in Step 5 — never to derive the headline or Decision Matrix outcome
 - nacl-tl-qa result
-- YouGile config (optional — may be unavailable)
+- GitHub Projects config (optional — may be unavailable)
 
 **Outputs this skill produces:**
 - Headline one of: VERIFY COMPLETE (code-only) / VERIFY COMPLETE (E2E-verified) /
@@ -27,13 +27,13 @@ description: |
   VERIFY APPLIED — NO_INFRA / VERIFY APPLIED — RUNNER_BROKEN /
   VERIFY INCOMPLETE — REGRESSION
 - Aggregate report with both code-only and E2E rationale fields
-- YouGile post when YouGile is reachable; "VERIFIED (local-only, not posted)"
+- GitHub Projects post when GitHub Projects is reachable; "VERIFIED (local-only, not posted)"
   fallback otherwise
 
 **Downstream consumers of this output:**
 - nacl-tl-deliver
 - nacl-tl-release
-- Tester (human, via YouGile)
+- Tester (human, via GitHub Projects)
 
 **Contract change discipline:**
 If this skill's output contract changes — status vocabulary, headline format,
@@ -49,7 +49,7 @@ auditing consumers.
 
 ## Your Role
 
-You orchestrate the full verification pipeline: static code analysis, E2E testing (if needed), report generation, and YouGile update. You are the gatekeeper between DevDone and ToRelease.
+You orchestrate the full verification pipeline: static code analysis, E2E testing (if needed), report generation, and GitHub Projects update. You are the gatekeeper between DevDone and ToRelease.
 
 ## Verification Context
 
@@ -79,20 +79,20 @@ E2E testing SECOND (only if code analysis says PASS_NEEDS_E2E)
 
 ```
 /nacl-tl-verify UC028                    # verify specific UC
-/nacl-tl-verify --task ELE-644           # verify by YouGile task code
-/nacl-tl-verify --all                    # verify all ReadyToTest tasks from YouGile
+/nacl-tl-verify --issue 644              # verify by GitHub issue number
+/nacl-tl-verify --all                    # verify all ReadyToTest tasks from GitHub Projects
 ```
 
 ### Configuration Resolution
 
 | Data | Source priority |
 |------|---------------|
-| YouGile columns | config.yaml → yougile.columns.testing / to_release / reopened |
+| GitHub statuses | config.yaml → github.status.testing / to_release / reopened |
 | Reports directory | `.tl/reports/` (local, always available) |
 | Reports server | config.yaml → reports (optional: remote publish via rsync) |
 | Test credentials | `config.yaml → credentials` (passed to nacl-tl-qa for E2E tests) |
 
-If YouGile not configured → skip column moves, report locally only. Post "VERIFIED (local-only, not posted to YouGile)" in the report.
+If GitHub Projects not configured → skip status moves, report locally only. Post "VERIFIED (local-only, not posted to GitHub Projects)" in the report.
 Reports always saved locally to `.tl/reports/`. Remote publish only if config.yaml → reports configured.
 
 ## Headline Status Vocabulary
@@ -116,13 +116,13 @@ The final report headline is always one of the following:
 ### Step 1: IDENTIFY TASK
 
 - If UC provided: read `.tl/tasks/UC###/` for context (acceptance criteria, implementation notes)
-- If YouGile task code: fetch task from YouGile (title, description, comments)
-- If `--all`: fetch all tasks from ReadyToTest column in YouGile
-- Read `config.yaml` for YouGile column IDs
+- If GitHub issue number: `tracker.get_task(<issue>)` (title, body, comments)
+- If `--all`: `tracker.list_by_status("ready_to_test")`
+- Read `config.yaml` for GitHub status ids
 
 ### Step 2: MOVE TO TESTING
 
-- If YouGile available: move task to Testing column
+- If GitHub Projects available: `tracker.set_status(<issue>, config.github.status.testing)`
 - Log start time
 
 ### Step 3: CODE ANALYSIS
@@ -198,7 +198,7 @@ Generate console verification report:
 ```
 VERIFICATION REPORT
 ═══════════════════
-Task: UC-028 / ELE-644
+Task: UC-028 / issue #644
 Date: 2026-03-27
 Duration: 5m 32s
 
@@ -229,7 +229,7 @@ fields:
 - If `note` is non-empty, append it on a continuation line indented
   with five spaces, in parentheses: `     (note text)`.
 
-This applies only to console rendering and YouGile chat posting. The
+This applies only to console rendering and posting to the issue thread. The
 top-level result vocabulary and the headline table (above) are
 unaffected — a finding with `kind: spec-drift` never causes the
 headline to flip from `VERIFY COMPLETE` to a non-COMPLETE state.
@@ -252,19 +252,19 @@ headline to flip from `VERIFY COMPLETE` to a non-COMPLETE state.
 | BLOCKED | `VERIFY APPLIED — BLOCKED (pre-existing unrelated failures in suite; this change appears verified)` |
 | REGRESSION | `VERIFY INCOMPLETE — REGRESSION (test suite reveals failures introduced by this change)` |
 
-**YouGile unavailable:** Print in report:
+**GitHub Projects unavailable:** Print in report:
 ```
-YouGile: VERIFIED (local-only, not posted to YouGile)
+GitHub Projects: VERIFIED (local-only, not posted to GitHub Projects)
 ```
 Do NOT silently skip. Always log whether the report was posted or not.
 
 Actions after composing the report:
-- If YouGile available: post report to task chat (`send_task_message`)
+- If GitHub Projects available: post report to the issue thread (`tracker.post_message`)
 - If non-blocking suggestions found: create recommendation tasks in Backlog (via `/create-recommendation` pattern)
 
-### Step 6: MOVE TO FINAL COLUMN
+### Step 6: MOVE TO FINAL STATUS
 
-| Headline | Column move |
+| Headline | Status move |
 |----------|-------------|
 | `VERIFY COMPLETE (code-only)` | ToRelease |
 | `VERIFY COMPLETE (E2E-verified)` | ToRelease |
@@ -274,7 +274,7 @@ Actions after composing the report:
 | `VERIFY APPLIED — RUNNER_BROKEN` | Reopened (infra issue — not a code regression) |
 | `VERIFY APPLIED — BLOCKED` | ToRelease with advisory, or Reopened — user decides |
 
-For `VERIFY APPLIED — BLOCKED`: print advisory before column move:
+For `VERIFY APPLIED — BLOCKED`: print advisory before status move:
 ```
 ⚠️ VERIFY APPLIED — BLOCKED
 Code change appears verified, but pre-existing unrelated failures remain in the suite.
@@ -287,7 +287,7 @@ Decide:
         Confirm "investigate"
 ```
 
-For `VERIFY APPLIED — UNVERIFIED` / `NO_INFRA` / `RUNNER_BROKEN`: move to Reopened automatically; include failure details in YouGile comment.
+For `VERIFY APPLIED — UNVERIFIED` / `NO_INFRA` / `RUNNER_BROKEN`: move to Reopened automatically; include failure details in the issue comment.
 
 ## Decision Matrix
 
@@ -305,15 +305,15 @@ For `VERIFY APPLIED — UNVERIFIED` / `NO_INFRA` / `RUNNER_BROKEN`: move to Reop
 | RUNNER_BROKEN | n/a | (skipped) | `VERIFY APPLIED — RUNNER_BROKEN` |
 | BLOCKED | n/a | (skipped) | `VERIFY APPLIED — BLOCKED` |
 
-## Without YouGile
+## Without GitHub Projects
 
-If `config.yaml` does not have YouGile configured, skip column movements and chat posting. Still run code analysis + E2E and present results locally. Always append `"VERIFIED (local-only, not posted to YouGile)"` to the report.
+If `config.yaml` does not have `github` configured, skip status movements and comment posting. Still run code analysis + E2E and present results locally. Always append `"VERIFIED (local-only, not posted to GitHub Projects)"` to the report.
 
 ## Output Language
 
 - Report structure: English
 - User-facing presentation: user's language
-- YouGile comments: project's documentation language (from `config.yaml` or `docs/`)
+- Issue-thread comments: project's documentation language (from `config.yaml` or `docs/`)
 
 ## References
 

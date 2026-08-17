@@ -147,7 +147,7 @@ When an atom carries BOTH an unconditionally-correct defensive part AND a genuin
   "summary": "<plain-language open question, no internal tokens>",
   "working_assumption": "<what the fix proceeds on>",
   "verify_by": "staging|user|null",
-  "followup_task": "<YouGile child-task id OR .tl/open-questions.md anchor>",
+  "followup_task": "<GitHub child-issue number OR .tl/open-questions.md anchor>",
   "route": "note|L2-with-flag",
   "reason": "spec_gap_residual|medium_confidence_alternative"
 }
@@ -232,37 +232,37 @@ When this skill is invoked under `/nacl-goal intake`, the wrapper exports `NACL_
 
 ## Workflow: 7 Steps
 
-### Step 0: SOURCE (YouGile or direct input)
+### Step 0: SOURCE (GitHub Projects or direct input)
 
-**Goal:** Get the request -- either from YouGile or from user's message.
+**Goal:** Get the request -- either from GitHub Projects or from user's message.
 
-**If YouGile is configured** (`config.yaml -> yougile`):
-1. Check UserRequests column for new cards:
+**If GitHub Projects is configured** (`config.yaml -> github`):
+1. Check the UserRequests status for new issues:
    ```
-   get_tasks(columnId: config.yougile.columns.user_requests)
+   tracker.list_by_status("user_requests")
    ```
-2. If cards found -> read the card description as input
-3. The card becomes the **parent task** -- all decomposed items become subtasks
-4. If no cards and user provided text -> use text directly (no parent task)
+2. If issues found -> read the issue body as input
+3. The issue becomes the **parent task** -- all decomposed items become subtasks
+4. If no issues and user provided text -> use text directly (no parent task)
 
-**If YouGile is NOT configured:**
+**If GitHub Projects is NOT configured:**
 - Use the user's message directly
 - No parent task, no subtask linking
 
 ### Configuration Resolution
 
-Read `config.yaml` at project root. If not found, YouGile features are disabled.
+Read `config.yaml` at project root. If not found, GitHub Projects features are disabled.
 
 | Data | Source priority |
 |------|---------------|
-| YouGile column IDs | config.yaml -> yougile.columns.* |
-| YouGile sticker IDs | config.yaml -> yougile.stickers.* |
-| YouGile API key | .mcp.json (MCP server env) |
+| GitHub status ids | config.yaml -> github.status.* |
+| GitHub label ids | config.yaml -> github.labels.* |
+| GitHub token | `gh auth status` (via environment / `gh` credential store) |
 | Probe routing threshold | config.yaml -> intake.route_threshold; absent -> default 0.7 |
 | Probe high-confidence threshold | config.yaml -> intake.high_confidence; absent -> default 0.9 |
 | Probe rubric scores | config.yaml -> intake.scores.*; each key falls back independently to the defaults in `nacl-tl-core/references/intake-scoring.md` |
 
-If config.yaml is missing or yougile section is empty -> skip YouGile integration, work from user input only.
+If config.yaml is missing or the github section is empty -> skip GitHub Projects integration, work from user input only.
 
 **Sanity clamp for `intake.*`:** a value outside `(0, 1]`, or
 `route_threshold > high_confidence`, is a broken config — warn the user and
@@ -273,9 +273,9 @@ silently disable the question gate.
 
 ### Step 1: EXTRACT (split into atoms)
 
-**Goal:** Break the user's message (or YouGile card) into individual, distinct requests.
+**Goal:** Break the user's message (or GitHub issue) into individual, distinct requests.
 
-1. Read the user's message or YouGile card description carefully
+1. Read the user's message or GitHub issue body carefully
 2. Identify each separate change/request/wish
 3. Give each a sequential number and a short title
 4. If a request is ambiguous or contains multiple concerns, split further
@@ -453,7 +453,7 @@ When `spec_gap: true`, the classification stays BUG with HIGH confidence. The bu
 
 ##### Step 2b-pre: honor a decision the input already made
 
-Before firing ANY per-atom gate, scan the atom's own source span (the slice of the user's request / card that produced this atom) for an **explicit** decision answering the gate's question. Three recognizers, each requiring an explicit token:
+Before firing ANY per-atom gate, scan the atom's own source span (the slice of the user's request / issue that produced this atom) for an **explicit** decision answering the gate's question. Three recognizers, each requiring an explicit token:
 
 - **Explicit level expectation** — a named level or its plain equivalent, e.g. "expect L1", "this is just a code fix", "L2 only if the contract pins X".
 - **Explicit sub-mode handling instruction** — an imperative for a specific failure mode, e.g. "guard regardless", "reproduce on <real path> first", "downgrade/close if not reproducible".
@@ -509,7 +509,7 @@ Atom #N: "[atom title]" -> BUG (auto-routed — shipping the safe fix now)
     "the spec doesn't say whether each voice comment starts from the start of
      its clip or at a set moment in the finished video"].
   Proceeding on the assumption: [working assumption]. Verifying on staging.
-  Tracked as: [followup task id / open-questions anchor] — tell me if the
+  Tracked as: [followup issue number / open-questions anchor] — tell me if the
   assumption is wrong and I'll adjust.
   Routing to [downstream skill]...
 ```
@@ -791,48 +791,49 @@ Approve? [yes / adjust / cancel]
 
 ---
 
-### Step 6: YOUGILE TASK CREATION (if configured)
+### Step 6: GITHUB ISSUE CREATION (if configured)
 
-**Goal:** Create child tasks in YouGile Backlog, link as subtasks to parent card.
+**Goal:** Create child issues in the GitHub Backlog status, link as subtasks to the parent issue.
 
-If YouGile is configured AND a parent task exists (from Step 0):
+If GitHub Projects is configured AND a parent task exists (from Step 0):
 
 1. For each feature/bug/task in the confirmed plan:
    Wrap each API call with retry (3 attempts, 2-second back-off between attempts):
    ```
-   create_task(
+   tracker.create_task(
      title: "[Feature] Generation Controls" or "[Bug] Share button" or "[Task] Update deploy docs",
-     columnId: config.yougile.columns.backlog,
-     description: "<feature description>",
-     stickers: { task_type: feature/bug/task, module: detected_module, source: agent }
+     body: "<feature description>",
+     labels: { task_type: feature/bug/task, module: detected_module, source: agent },
+     status_key: "backlog"
    )
    ```
-   If all 3 attempts fail for any `create_task` call:
+   If all 3 attempts fail for any `tracker.create_task` call:
    ```
-   INTAKE HALTED — RUNNER_BROKEN (YouGile linking failed)
-   Reason: create_task failed after 3 attempts for item "[item title]"
+   INTAKE HALTED — RUNNER_BROKEN (GitHub linking failed)
+   Reason: tracker.create_task failed after 3 attempts for item "[item title]"
    API error: [last error message]
-   Action: Fix YouGile connectivity or skip YouGile integration (remove yougile section from config.yaml).
+   Action: Fix GitHub connectivity or skip GitHub Projects integration (remove github section from config.yaml).
    ```
    Stop immediately. Do not proceed to execution.
 
-2. Collect all child task IDs
-3. Link to parent: `update_task(parentTaskId, subtasks: [child1, child2, ...])`
-   Wrap with retry (3 attempts). If all 3 attempts fail:
+2. Collect all child issue numbers
+3. Link children to the parent: append a `### Subtasks` task list of `- [ ] #<number>`
+   entries to the parent issue body (see `nacl-tl-core/references/tracker-protocol.md`
+   § Subtask linking). Retry 3 times; on failure HALT with:
    ```
-   INTAKE HALTED — RUNNER_BROKEN (YouGile linking failed)
-   Reason: update_task (subtask linking to parent [parentTaskId]) failed after 3 attempts
+   INTAKE HALTED — RUNNER_BROKEN (GitHub linking failed)
+   Reason: subtask linking to parent issue #[parent] failed after 3 attempts
    API error: [last error message]
-   Child tasks created (not yet linked): [list of child task IDs]
-   Action: Manually link the listed child tasks to the parent card, then re-run from Step 7.
+   Child issues created (not yet linked): [list of child issue numbers]
+   Action: Manually link the listed child issues to the parent issue, then re-run from Step 7.
    ```
    Stop immediately.
 
-4. Post decomposition summary to parent task chat:
+4. Post decomposition summary to the parent issue thread:
    Wrap with retry (3 attempts). If all 3 attempts fail: log warning but do NOT halt — the summary
    is informational only.
    ```
-   send_task_message(parentTaskId, "
+   tracker.post_message(<parent_issue>, "
    Decomposed into N items:
    - [Feature] Generation Controls -> subtask
    - [Feature] Image Editing -> subtask
@@ -841,21 +842,21 @@ If YouGile is configured AND a parent task exists (from Step 0):
    ")
    ```
 
-5. **Open-question follow-ups (durable sink).** For EVERY atom carrying a non-null `residual_note` (a deferred ambiguity from Step 2b-split, OR any discrepancy surfaced during analysis but not fixed now), create a child task in Backlog so the finding is never lost:
+5. **Open-question follow-ups (durable sink).** For EVERY atom carrying a non-null `residual_note` (a deferred ambiguity from Step 2b-split, OR any discrepancy surfaced during analysis but not fixed now), create a child issue in the Backlog status so the finding is never lost:
    ```
-   create_task(
+   tracker.create_task(
      title: "[Open question] <plain residual summary>",
-     columnId: config.yougile.columns.backlog,
-     description: "Working assumption: <residual.working_assumption>.
+     body: "Working assumption: <residual.working_assumption>.
                    Verify by: <residual.verify_by>.
                    Parent atom: <atom title / UC>.
                    Surfaced by intake; resolve before the parent is closed.",
-     stickers: { task_type: open_question, source: agent }
+     labels: { task_type: open_question, source: agent },
+     status_key: "backlog"
    )
    ```
-   Link it as a subtask of the parent card and write its id back into `atom.residual_note.followup_task`. **Closure gate:** the parent card MUST NOT move to Done while any `[Open question]` subtask is open. A `residual_note` that produces no follow-up id is a bug in this step — fall back to the plain-language prompt for that atom.
+   Link it as a subtask of the parent issue (§ Subtask linking above) and write its issue number back into `atom.residual_note.followup_task`. **Closure gate:** the parent issue MUST NOT move to Done while any `[Open question]` subtask is open. A `residual_note` that produces no follow-up issue number is a bug in this step — fall back to the plain-language prompt for that atom.
 
-If YouGile NOT configured -> skip the task-creation steps above, BUT still persist every `residual_note` by appending it to `.tl/open-questions.md` (one entry per residual: summary, working assumption, verify-by, parent atom). A residual is NEVER left as console-only output.
+If GitHub Projects NOT configured -> skip the issue-creation steps above, BUT still persist every `residual_note` by appending it to `.tl/open-questions.md` (one entry per residual: summary, working assumption, verify-by, parent atom). A residual is NEVER left as console-only output.
 
 ---
 
@@ -965,7 +966,7 @@ Headline selection rules (first match wins):
 - All bug atoms `Status: PASS` AND any atom heuristic-backed OR any USER_OVERRIDE ⇒ `INTAKE TRIAGE APPLIED — UNVERIFIED (heuristic-backed)`
 - All bug atoms `Status: PASS` AND all atoms graph-backed ⇒ `INTAKE TRIAGE COMPLETE (graph-backed)`
 
-**Modifier (applies on top of any headline above):** if M atoms carry an unresolved `residual_note` follow-up, append ` — M open questions pending verification` to the selected headline and list them in the summary block. These are tracked (Backlog `[Open question]` subtasks / `.tl/open-questions.md`), not dropped — the parent card cannot close until they resolve.
+**Modifier (applies on top of any headline above):** if M atoms carry an unresolved `residual_note` follow-up, append ` — M open questions pending verification` to the selected headline and list them in the summary block. These are tracked (Backlog `[Open question]` subtasks / `.tl/open-questions.md`), not dropped — the parent issue cannot close until they resolve.
 
 **Autonomous-routing modifier (2.14+, `--autonomous` only):** if K atoms were auto-routed on a MEDIUM-confidence leading guess (residual_note reason `medium_confidence_alternative`), additionally append ` — K atoms auto-routed on leading classification (alternatives tracked)`. The confidence call was made autonomously; the audit surface must say so.
 
@@ -1121,16 +1122,16 @@ If `sa_find_uc_by_keywords` returns multiple UCs for an atom:
 ### Reads (Filesystem)
 
 ```yaml
-- config.yaml (project root) -- YouGile configuration
-- .mcp.json -- MCP server env (YouGile API key)
+- config.yaml (project root) -- GitHub Projects configuration
+- `gh auth status` -- GitHub token (via environment / `gh` credential store)
 ```
 
-### Writes (YouGile -- if configured)
+### Writes (GitHub Projects -- if configured)
 
 ```yaml
-- Child tasks in Backlog column (one per feature/bug/task)
-- Subtask links to parent card
-- Decomposition summary in parent task chat
+- Child issues in the Backlog status (one per feature/bug/task)
+- Subtask links to the parent issue
+- Decomposition summary in the parent issue thread
 ```
 
 ### Writes (Filesystem)

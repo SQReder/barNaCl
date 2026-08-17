@@ -12,5 +12,5 @@
     "url": "https://github.com/ITSalt/NaCl/releases/tag/v0.9.0",
     "backfilled": "https://github.com/ITSalt/NaCl/releases/tag/v0.8.0"
   },
-  "yougile": { "status": "skipped", "reason": "no YouGile config for NaCl repo" }
+  "tracker": { "status": "skipped", "reason": "no GitHub Projects config for the NaCl repo" }
 }

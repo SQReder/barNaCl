@@ -46,13 +46,18 @@ graph:
   container_prefix: "my-project"
   boards_dir: "graph-infra/boards"
 
-yougile:
-  api_base: "https://yougile.com/api-v2"
-  project_id: "project-id"
-  board_id: "board-id"
-  columns:
-    dev_done: "dev-done-column"
-    done: "done-column"
+github:
+  owner: "your-org-or-user"
+  repo: "your-org-or-user/your-repo"
+  project_number: 3
+  project_id: "PVT_project-node-id"
+  status_field_id: "PVTSSF_status-field-id"
+  status:
+    dev_done: "dev-done-option-id"
+    done: "done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -136,9 +141,13 @@ Remote-доступ идёт через личный отзываемый mTLS-�
 [развёртывания на VPS](runbooks/provision-shared-graph-vps.ru.md) и
 [подключения к удалённому графу](runbooks/connect-to-existing-remote-project.ru.md).
 
-### `yougile` (опционально)
+### `github` (опционально)
 
-Поля: `api_base`, `project_id`, `board_id`, `columns.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done`; stickers `task_type`, `module`, `source`; флаги `auto_create_bugs.critical`, `major`, `minor`. API-токен поступает из `YOUGILE_API_KEY`, а не из config.
+Интеграция с GitHub Issues + Projects v2 для трекинга задач. Если секция опущена, скиллы ship/deploy пропускают перенос статусов и просто репортят локально.
+
+Отдельного ключа API-токена в config.yaml нет — аутентификация через `gh` CLI. Требуется scope `project`: `gh auth refresh -s project`.
+
+Поля: `owner`, `repo`, `project_number`, `project_id` (`PVT_...`, разово резолвится `nacl-init`; по этому полю `nacl-init` определяет, настроен ли трекер), `status_field_id` (`PVTSSF_...`); `status.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done` (id опций поля Status); `status_names.*` — те же девять ключей, но с отображаемым именем опции (например, `"Done"`) вместо id; `nacl-init` собирает id и имя за один проход `gh project field-list`, поэтому verb'ы никогда не дёргают `field-list` в рантайме; `labels.task_type`, `module`, `source` (имена лейблов, не id); флаги `auto_create_bugs.critical`, `major`, `minor`.
 
 ### `deploy` (опционально)
 

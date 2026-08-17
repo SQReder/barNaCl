@@ -90,7 +90,7 @@
 | `nacl-tl-sync` | Проверка синхронизации BE/FE |
 | `nacl-tl-stubs` | Поиск стабов и моков |
 | `nacl-tl-verify-code` | Статический анализ корректности |
-| `nacl-tl-verify` | Оркестратор: код + E2E + YouGile |
+| `nacl-tl-verify` | Оркестратор: код + E2E + GitHub Projects |
 | `nacl-tl-qa` | E2E тестирование (Playwright) |
 
 ### Доставка

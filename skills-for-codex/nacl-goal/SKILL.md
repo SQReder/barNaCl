@@ -189,7 +189,8 @@ For `validate:module:<MOD-ID>`, validator truth comes from graph-backed
 validation evidence surfaced through GOAL_PROOF.
 
 For `reopened-drain`, preserve tracker reachability and emergency or hotfix
-refusal behavior.
+refusal behavior. For NaCl projects the tracker is GitHub Issues + Projects
+v2; see `../nacl-tl-core/references/tracker-protocol.md`.
 
 When operating outside the NaCl checkout, resolve the checkout first and show
 absolute check-script paths in the preview.

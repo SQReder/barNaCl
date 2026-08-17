@@ -93,8 +93,9 @@ Never push directly to main without explicit --push-direct-to-main + double conf
 | Test command | `modules.[name].test_cmd` > workspace `package.json` `scripts.test`. **No `npm test` fallback.** Missing → `HOTFIX HALTED — NO_INFRA (scripts.test undeclared)` (P2). |
 | Test filter | `modules.[name].test_filter_flag` (e.g. `--testPathPattern`, `--filter`) > unset. If unset, the regression-test step runs the full declared test command rather than inventing a runner flag. |
 | Module path | `modules.[name].path` > detect from package.json |
-| YouGile columns | `yougile.columns.*` |
+| GitHub statuses | `github.status.*` |
 | Deploy production | `deploy.production.*` |
+| Tracker verbs | `nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
 ---
 
@@ -264,7 +265,7 @@ Branch on the status immediately:
   for this bug is still failing after the fix.
   Do NOT ship. Return to /nacl-tl-fix Step 6f to correct the fix.
   ```
-  Record the new failures in YouGile task chat as advisory (user decides whether to
+  Record the new failures in the issue thread as advisory (user decides whether to
   open a new task). Do NOT proceed.
 
 ### Step 3.5: VERIFY REGRESSION-TEST SEAM -- announce: "Step 3.5: VERIFY REGRESSION-TEST SEAM"
@@ -387,7 +388,7 @@ Classify the outcome (P3 — no claim about pre-existing failures without the ca
 
 - `new_failures.size > 0` → **REGRESSION**.
   Halt with `HOTFIX INCOMPLETE — REGRESSION (new failures: <list>)`. Do NOT
-  proceed. Record the new failures in YouGile task chat.
+  proceed. Record the new failures in the issue thread.
 
 - `new_failures.size == 0 AND postfix_failures.size > 0` → **BLOCKED**
   (pre-existing failures confirmed by baseline). Record `pre_existing` set
@@ -508,7 +509,7 @@ Check the fix status captured in Step 3 (Scenario 3) or Step 4:
   PR description (P4). Auto-merge is **not** enabled — `gh pr merge --auto`
   is skipped; the operator must run a separate manual merge command after
   reviewing CI and the captured baseline diff. The advisory `Status:` line is
-  written to the report and to YouGile.
+  written to the report and to the issue thread.
 
   REGRESSION never reaches Step 6 — it halts at Step 4.2.
 
@@ -666,10 +667,10 @@ This runs on every exit path (success, halt, error) — see also Cleanup on Fail
      - feature/FR-005-dashboard (touches: src/shared/utils.ts)
    ```
 
-3. **YouGile update** (if configured):
-   Post hotfix notification to relevant task chat:
+3. **GitHub Projects update** (if configured):
+   Post hotfix notification to the relevant issue thread:
    ```
-   send_task_message(taskId, "
+   tracker.post_message(<issue>, "
    🔥 HOTFIX shipped to {main_branch}
 
    PR: #{pr_number}
@@ -681,7 +682,7 @@ This runs on every exit path (success, halt, error) — see also Cleanup on Fail
    ")
    ```
 
-If YouGile not configured -> skip, report locally.
+If GitHub Projects is not configured -> skip, report locally.
 
 ### Step 9: REPORT (MANDATORY) -- announce: "Step 9: REPORT"
 
@@ -793,9 +794,9 @@ Warn that auto-merge won't work (no status checks). Fall back to manual merge su
 
 Use all defaults (main_branch: "main", etc.).
 
-### YouGile not configured
+### GitHub Projects not configured
 
-Skip all YouGile operations. Report locally only.
+Skip all GitHub Projects operations. Report locally only.
 
 ---
 

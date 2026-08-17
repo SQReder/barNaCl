@@ -55,7 +55,8 @@ NaCl-скиллы используют три парадигмы вызова. �
 |------|----------|----------------|
 | `--wave N` | Ограничить волной N | `nacl-tl-next`, `nacl-tl-full` |
 | `--feature FR-NNN` | Ограничить feature request | `nacl-tl-ship`, `nacl-tl-plan`, `nacl-tl-full`, `nacl-tl-conductor`, `nacl-tl-deliver` |
-| `--task UC###` или `CODE` | Ограничить одной задачей | `nacl-tl-full`, `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
+| `--task UC###` | Ограничить одной задачей | `nacl-tl-full` |
+| `--issue N` | Ограничить одним GitHub issue | `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
 | `--pr N,N` | Конкретные номера PR | `nacl-tl-release` |
 | `--items X,Y,Z` | Список элементов через запятую | `nacl-tl-conductor` |
 | `--branch <name>` | Явное имя ветки | `nacl-tl-conductor`, `nacl-tl-deliver` |
@@ -378,16 +379,16 @@ NaCl-скиллы используют три парадигмы вызова. �
 
 | Флаг | Описание |
 |------|----------|
-| `--task CODE` | Верифицировать по коду задачи YouGile (напр., `ELE-644`) |
-| `--all` | Верифицировать все задачи из колонки ReadyToTest в YouGile |
+| `--issue N` | Верифицировать по номеру issue (напр., `644`) |
+| `--all` | Верифицировать все задачи из статуса ReadyToTest в GitHub Projects |
 
-Вызов: `/nacl-tl-verify UC028`, `/nacl-tl-verify --task ELE-644` или `/nacl-tl-verify --all`
+Вызов: `/nacl-tl-verify UC028`, `/nacl-tl-verify --issue 644` или `/nacl-tl-verify --all`
 
 #### nacl-tl-verify-code
 
 | Флаг | Описание |
 |------|----------|
-| `--task CODE` | Верифицировать по коду задачи YouGile |
+| `--issue N` | Верифицировать по номеру issue |
 | `--files <path>` | Верифицировать конкретные файлы |
 
 Вызов: `/nacl-tl-verify-code UC028` или `/nacl-tl-verify-code --files src/routes/analytics.ts`
@@ -446,8 +447,8 @@ NaCl-скиллы используют три парадигмы вызова. �
 
 | Флаг | Описание |
 |------|----------|
-| `--task CODE` | Обработать конкретную задачу YouGile (напр., `ELE-644`) |
-| `--all` | Обработать все задачи в колонке Reopened |
+| `--issue N` | Обработать конкретный issue (напр., `644`) |
+| `--all` | Обработать все задачи в статусе Reopened |
 | `--yes` | Пропустить подтверждения |
 | `--auto-ship` | После исправления — автоматическая отправка (передаётся в nacl-tl-fix) |
 | `--dry-run` | Только анализ + контекст + план, без изменений |
@@ -517,7 +518,7 @@ NaCl-скиллы используют три парадигмы вызова. �
 | `/nacl-goal wave:<N>` | Предпросмотр: завершить Wave N (Tier M) — работа `nacl-tl-full` |
 | `/nacl-goal fix:<BUG-NNN>` | Предпросмотр: довести фикс бага до GREEN (Tier S) — работа `nacl-tl-fix` |
 | `/nacl-goal validate:module:<MOD-ID>` | Предпросмотр: довести валидаторы L1–L13 (плюс XL6-XL9 при наличии BA-слоя) до GREEN (Tier S) |
-| `/nacl-goal reopened-drain` | Предпросмотр: очистить колонку Reopened в YouGile (Tier M) |
+| `/nacl-goal reopened-drain` | Предпросмотр: очистить статус Reopened в GitHub Projects (Tier M) |
 | `/nacl-goal intake` | **2.10.1, autonomy-by-default.** Классифицирует свободный intent в атомы BUG/TASK/FEATURE_SMALL, ведёт их на одной feature-ветке → один PR, доводит CI до здорового staging. Unitary по design (отказывает, если нужен сплит по модулям). |
 | `/nacl-goal conduct` | **2.18.0, autonomy-by-default.** Sibling алиаса `intake` для целей, охватывающих несколько несвязанных модулей: материализует сплит как per-module кластеры, каждый со своим PR, wave-ordered по межкластерным зависимостям. |
 | `/nacl-goal custom "<condition>" --check-script=<path> --tier=<T> --description=<…>` | Custom алиас со скриптом проверки |
@@ -588,7 +589,8 @@ NaCl-скиллы используют три парадигмы вызова. �
 | `--dry-run` | | x | x | x | x | | | | | | x | x | x | | | x | | | | | | x |
 | `--continue` | | | x | x | x | | | | | | | | | | | | | | | | | |
 | `--feature` | x | | | | | | | x | x | x | | | | | | | | | | | | |
-| `--task` | | | | | | | | x | | | | x | | x | x | | | | | | | |
+| `--task` | | | | | | | | x | | | | | | | | | | | | | | |
+| `--issue N` | | | | | | | | | | | | x | | x | x | | | | | | | |
 | `--wave N` | | | | | | x | | x | | | | | | | | | | | | | | |
 | `--all` | | | | | | | | | | | | x | | x | | | | | | | | |
 | `--branch` | | | | | | | | | x | x | | | | | | | | | | | | |

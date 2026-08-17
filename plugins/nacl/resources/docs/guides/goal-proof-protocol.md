@@ -11,7 +11,7 @@ transcript. It cannot:
 
 - run Cypher queries
 - read `.tl/status.json`, `.tl/master-plan.md`, or any other file
-- call the YouGile or Docmost APIs
+- call the GitHub or Docmost APIs
 - execute test runners
 - inspect git state
 - see exit codes from commands the primary session ran
