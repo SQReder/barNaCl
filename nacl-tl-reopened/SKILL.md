@@ -3,8 +3,8 @@ name: nacl-tl-reopened
 model: sonnet
 effort: medium
 description: |
-  Process tasks from YouGile Reopened column (failed verification/QA).
-  Reads tester feedback from task chat, diagnoses root cause,
+  Process tasks from the GitHub Projects Reopened status (failed verification/QA).
+  Reads tester feedback from the issue thread, diagnoses root cause,
   fixes via /nacl-tl-fix, ships via /nacl-tl-ship, closes the verification loop.
   Use when: fix reopened tasks, process QA failures, handle rework,
   or the user says "/nacl-tl-reopened".
@@ -20,7 +20,7 @@ description: |
 - nacl-tl-stubs result (severity counts)
 
 **Outputs this skill produces:**
-- Rework report posted to YouGile task chat with `📊 Статус фикса` field
+- Rework report posted to the issue thread with `📊 Статус фикса` field
 - Status table mirroring nacl-tl-fix Step 7 (one row per substatus encountered)
 - Auto-ship gated on fix status == PASS
 
@@ -38,7 +38,7 @@ description: |
 | Regression-test seam absent | `REOPENED HALTED — UNVERIFIED (regression-test seam not honored)` |
 
 **Downstream consumers of this output:**
-- Tester (human, via YouGile rework report)
+- Tester (human, via GitHub Projects rework report)
 - No automated downstream consumers
 
 **Contract change discipline:**
@@ -55,7 +55,7 @@ auditing consumers.
 
 **Wrap with:** `/nacl-goal reopened-drain` (tier M)
 
-This skill is a good fit for autonomous `/goal` loops because drain progress is graph-verifiable: each reopened task moves to a terminal YouGile column (DevDone or InWork-halted) and its Task node status updates in Neo4j. The wrapper composes a completion condition that the Reopened column is empty and no new reopened tasks have arrived for 2 consecutive turns.
+This skill is a good fit for autonomous `/goal` loops because drain progress is graph-verifiable: each reopened task moves to a terminal GitHub status (DevDone or InWork-halted) and its Task node status updates in Neo4j. The wrapper composes a completion condition that the Reopened status is empty and no new reopened tasks have arrived for 2 consecutive turns.
 
 **Auto-retry behavior:** any existing retry inside this skill is preserved; `/goal` loops *between* retries, not inside them.
 
@@ -69,12 +69,12 @@ This skill is a good fit for autonomous `/goal` loops because drain progress is 
 
 ## Your Role
 
-You are the **feedback loop closer**. When `/nacl-tl-verify` or `/nacl-tl-qa` moves a task to the Reopened column (failed verification), you pick it up, understand what went wrong from tester feedback, orchestrate the fix, and push it back to DevDone. You close the gap between "verification failed" and "code is fixed."
+You are the **feedback loop closer**. When `/nacl-tl-verify` or `/nacl-tl-qa` moves a task to the Reopened status (failed verification), you pick it up, understand what went wrong from tester feedback, orchestrate the fix, and push it back to DevDone. You close the gap between "verification failed" and "code is fixed."
 
 ## Key Principle
 
 ```
-/nacl-tl-verify ─── FAIL ──→ Reopened column
+/nacl-tl-verify ─── FAIL ──→ Reopened status
                               │
 /nacl-tl-reopened → /nacl-tl-fix → /nacl-tl-ship → DevDone
                                        │
@@ -90,8 +90,8 @@ You do NOT write fixes yourself — you delegate to `/nacl-tl-fix` (spec-first b
 ```
 /nacl-tl-reopened                      # Interactive: list reopened tasks, user selects
 /nacl-tl-reopened --all                # Process ALL reopened tasks sequentially
-/nacl-tl-reopened --task ELE-644       # Process specific YouGile task by code
-/nacl-tl-reopened UC028                # Process by UC ID (looks up in YouGile)
+/nacl-tl-reopened --issue 644        # Process a specific issue by number
+/nacl-tl-reopened UC028              # Process by UC ID (searches issue titles)
 /nacl-tl-reopened --yes                # Skip USER GATE, auto-approve plans
 /nacl-tl-reopened --auto-ship          # After fix, auto-ship (passes through to /nacl-tl-fix)
 /nacl-tl-reopened --dry-run            # Fetch + context + plan only, no changes
@@ -101,9 +101,9 @@ You do NOT write fixes yourself — you delegate to `/nacl-tl-fix` (spec-first b
 
 | Data | Source priority (check in order, use first found) |
 |------|--------------------------------------------------|
-| YouGile columns | `config.yaml -> yougile.columns.reopened / in_work / dev_done` |
+| GitHub statuses | `config.yaml -> github.status.reopened / in_work / dev_done` |
 | Module list | `config.yaml -> modules.*` |
-| Module stickers | `config.yaml -> yougile.stickers.module` |
+| Module labels | `config.yaml -> github.labels.module` |
 | Test command | `config.yaml -> modules.[name].test_cmd` > workspace `package.json` `scripts.test` (declared only — no `npm test` invention) |
 | Build command | `config.yaml -> modules.[name].build_cmd` > workspace `package.json` `scripts.build` (declared only — no `npm run build` invention) |
 
@@ -111,7 +111,7 @@ You do NOT write fixes yourself — you delegate to `/nacl-tl-fix` (spec-first b
 | Git strategy | `config.yaml -> git.strategy` > `modules.[name].git_strategy` > fallback `"feature-branch"` |
 | Base branch | `config.yaml -> git.main_branch` > `modules.[name].git_base_branch` > fallback `"main"` |
 
-If YouGile not configured -> accept task description from user as fallback input.
+If GitHub Projects not configured -> accept task description from user as fallback input.
 
 ---
 
@@ -123,24 +123,24 @@ If YouGile not configured -> accept task description from user as fallback input
 
 **Goal:** Identify which reopened tasks to process.
 
-1. Read `config.yaml` from project root for YouGile column IDs
-2. Fetch tasks from Reopened column:
+1. Read `config.yaml` from project root for GitHub status ids
+2. Fetch tasks from the Reopened status:
    ```
-   get_tasks(columnId: config.yougile.columns.reopened)
+   tracker.list_by_status("reopened")
    ```
 3. Apply filters:
-   - If `--task <CODE>` provided: filter by `idTaskProject` match
-   - If UC ID provided (e.g., `UC028`): search task titles/descriptions for the UC reference
+   - If `--issue <NUMBER>` provided: filter by issue number match
+   - If UC ID provided (e.g., `UC028`): search issue titles via `gh issue list --repo <repo> --search` for the UC reference
    - If `--all`: take all tasks
    - If no arguments: present task list to user, ask which to process
 
-4. If no tasks found in Reopened column:
+4. If no tasks found in the Reopened status:
    ```
    No reopened tasks found. Nothing to process.
    ```
    Stop execution.
 
-**Without YouGile:** If `config.yaml` has no YouGile configured, prompt the user to describe the problem manually. The user's description becomes the "tester feedback" for subsequent steps.
+**Without GitHub Projects:** If `config.yaml` has no `github` configured, prompt the user to describe the problem manually. The user's description becomes the "tester feedback" for subsequent steps.
 
 ### Step 2: CONTEXT — announce: "Step 2: CONTEXT"
 
@@ -150,12 +150,12 @@ For each task:
 
 1. **Fetch task details:**
    ```
-   get_task(id=<taskId>) -> title, description, stickers
+   tracker.get_task(<issue>) -> title, body, labels
    ```
 
-2. **Fetch ALL chat messages:**
+2. **Fetch ALL issue comments:**
    ```
-   get_task_messages(taskId=<id>) -> complete message history
+   tracker.get_messages(<issue>) -> complete comment history
    ```
 
 3. **Parse messages for key markers** (search in order of priority):
@@ -195,7 +195,8 @@ For each task:
 
 Detection priority (use first match):
 
-1. **YouGile sticker:** If task has a module sticker (from `config.yaml -> yougile.stickers.module.states`), use it directly
+1. **Issue label:** If the issue carries a module label (a value from
+   `config.yaml -> github.labels.module`), use it directly
 2. **File paths in findings:** If tester report references specific files (e.g., `src/api/orders.ts`), match against `config.yaml -> modules.[name].path`
 3. **Keywords in title/description:** Match against module names and paths from `config.yaml -> modules`
 4. **Fallback:** If only one module is configured, use it. If multiple and ambiguous, ask user.
@@ -213,7 +214,7 @@ Path: {config.yaml -> modules.[name].path}
 1. Check if `.tl/tasks/` directory exists
 2. If it does, search for a matching task:
    - By UC ID: `ls .tl/tasks/ | grep -i UC###`
-   - By task code: `grep -r "<TASK_CODE>" .tl/tasks/`
+   - By issue number: `grep -r "<ISSUE_NUMBER>" .tl/tasks/`
    - By keywords from task title across `task-be.md`, `task-fe.md` files
 
 **Path A — .tl/ task found:**
@@ -223,8 +224,8 @@ Path: {config.yaml -> modules.[name].path}
 - The UC ID becomes the primary identifier for downstream skills
 
 **Path B — no .tl/ context:**
-- Task was likely created directly in YouGile (e.g., by /nacl-tl-qa bug auto-creation, or by a human)
-- Context comes entirely from YouGile chat messages (Step 2)
+- The issue was likely created directly on GitHub (by `/nacl-tl-qa` bug auto-creation, or by a human)
+- Context comes entirely from the issue comments (Step 2)
 - `/nacl-tl-fix` will handle this via its L3 path (no docs for area)
 
 ### Step 5: PLAN — announce: "Step 5: PLAN (USER GATE)"
@@ -240,7 +241,7 @@ Display (in user's language):
 
   Task: {CODE} — {title}
   Module: {module_name} ({stack})
-  Path: {A (has .tl/ context) | B (YouGile-only context)}
+  Path: {A (has .tl/ context) | B (GitHub-issue-only context)}
   Previous rework attempts: {N}
 
   Problem (from tester feedback):
@@ -268,19 +269,19 @@ Display (in user's language):
 
 **Goal:** Signal that rework has started.
 
-1. Move task to InWork column:
+1. Set issue status to InWork:
    ```
-   update_task(id=<taskId>, columnId: config.yougile.columns.in_work)
+   tracker.set_status(<issue>, config.github.status.in_work)
    ```
 
-2. Post pickup message to task chat:
+2. Post pickup message to the issue thread:
    ```
-   send_task_message(taskId, "🔄 Reopened task picked up for rework by /nacl-tl-reopened.
+   tracker.post_message(<issue>, "🔄 Reopened task picked up for rework by /nacl-tl-reopened.
    Problem: {brief summary from Step 2}.
    Approach: /nacl-tl-fix → /nacl-tl-review → /nacl-tl-stubs → /nacl-tl-ship")
    ```
 
-If YouGile not configured -> skip column move, log locally.
+If GitHub Projects is not configured -> skip status move, log locally.
 
 ### Step 7: FIX — announce: "Step 7: FIX"
 
@@ -332,7 +333,7 @@ where `<VALUE>` is one of: `PASS`, `BLOCKED`, `UNVERIFIED`, `NO_INFRA`, `RUNNER_
 
   Action required: re-invoke /nacl-tl-fix and ensure it produces a complete Step 8 report.
   ```
-  Post this advisory to YouGile task chat and halt. Do NOT proceed to Step 7.5.1 or Step 8.
+  Post this advisory to the issue thread and halt. Do NOT proceed to Step 7.5.1 or Step 8.
 
 Branch on the parsed `<VALUE>`:
 
@@ -350,7 +351,7 @@ Branch on the parsed `<VALUE>`:
 The fix was applied and a test transitioned RED→GREEN, but pre-existing unrelated failures remain
 in the suite. These are baseline-confirmed (not introduced by this fix).
 
-→ Post advisory to YouGile task chat (see template below).
+→ Post advisory to the issue thread (see template below).
 → Require explicit user acknowledgment before proceeding to Step 8.
 → Do NOT auto-ship in Step 9 regardless of `--auto-ship` flag.
 → Do NOT invoke /nacl-tl-review or /nacl-tl-stubs automatically; wait for user confirmation.
@@ -376,7 +377,7 @@ failures, or investigate the failures first.
 The fix was applied but no test exercises it. The import-grep heuristic found a test that
 imports the changed file but the test does not actually cover the bug.
 
-→ Post advisory to YouGile task chat (see template below).
+→ Post advisory to the issue thread (see template below).
 → Do NOT proceed to auto-review or auto-ship.
 → Escalate to user with explicit message.
 
@@ -401,7 +402,7 @@ Do NOT proceed past this advisory without explicit user input.
 
 The affected workspace has no `scripts.test`. The fix was applied but cannot be machine-verified.
 
-→ Post advisory to YouGile task chat.
+→ Post advisory to the issue thread.
 → Halt further automated steps.
 → Recommend the user adds test infrastructure.
 
@@ -424,7 +425,7 @@ The fix can ship at your discretion if the change is small enough to review by e
 The test runner could not start or execute any tests. This is likely a local L0
 environment issue, not a code problem.
 
-→ Post advisory to YouGile task chat.
+→ Post advisory to the issue thread.
 → Halt further automated steps.
 → Escalate as an infra problem.
 
@@ -445,9 +446,9 @@ Do NOT ship the fix until the runner works again — there is no way to verify r
 The fix introduced new test failures that were not in the baseline, or the regression test
 written for this bug is still RED after the fix was applied.
 
-→ Post failure notice to YouGile task chat.
+→ Post failure notice to the issue thread.
 → Halt immediately. Do NOT proceed to Step 8 or Step 9.
-→ File the new failures as a new bug in YouGile task chat (advisory only — user decides
+→ File the new failures as a new bug in the issue thread (advisory only — user decides
   whether to open a new task or fold it into the current fix iteration).
 
 Failure notice template:
@@ -505,7 +506,7 @@ Action required:
 Do NOT proceed to review or ship until evidence exists.
 ```
 
-Post this advisory to YouGile task chat and halt. Do NOT proceed to Step 8.
+Post this advisory to the issue thread and halt. Do NOT proceed to Step 8.
 
 **If both elements are present:** proceed to Step 8.
 
@@ -538,7 +539,7 @@ Failures:
 Action required: investigate the new failures before proceeding to review.
 Do NOT invoke /nacl-tl-review or /nacl-tl-stubs. Do NOT ship.
 ```
-Post this advisory to YouGile task chat and halt.
+Post this advisory to the issue thread and halt.
 
 If `scripts.test` is missing → halt as `REOPENED HALTED — NO_INFRA (scripts.test undeclared)`:
 
@@ -555,7 +556,7 @@ Action required:
 Do NOT proceed to /nacl-tl-review or /nacl-tl-stubs without a re-run baseline.
 ```
 
-Post this advisory to YouGile task chat and halt. Do NOT proceed to Step 8 review or Step 9 ship.
+Post this advisory to the issue thread and halt. Do NOT proceed to Step 8 review or Step 9 ship.
 
 If the suite **passes:** proceed to review and stubs below.
 
@@ -590,7 +591,7 @@ Args: "UC###"
 - WARNING stubs -> note in report
 
 **Retry loop:** If review rejects, fix issues and re-review. Max 2 retries within nacl-tl-reopened (since /nacl-tl-fix already iterated internally). After 2 rejections:
-- Post failure details to YouGile
+- Post failure details to the issue thread
 - Leave in InWork
 - Escalate to user
 
@@ -612,7 +613,7 @@ Args: "{task_code} fix: {brief description from nacl-tl-fix report}"
 - Correct git strategy (direct vs feature-branch from config.yaml)
 - Commit with descriptive message
 - Push to remote (always to the current branch -- ship NEVER switches branches)
-- YouGile column move to DevDone
+- GitHub status move to DevDone
 
 Note: `/nacl-tl-ship` always commits to the current branch per config strategy.
 If the reopened fix is critical for production and needs to bypass the feature
@@ -621,10 +622,10 @@ to ship directly to main."
 
 **If /nacl-tl-ship was NOT invoked** (e.g., /nacl-tl-fix auto-shipped with PASS status), move to DevDone manually:
 ```
-update_task(id=<taskId>, columnId: config.yougile.columns.dev_done)
+tracker.set_status(<issue>, config.github.status.dev_done)
 ```
 
-**Post development report** to task chat via `send_task_message`:
+**Post development report** to the issue thread via `tracker.post_message`:
 
 ```
 🔧 Отчёт по доработке (rework)
@@ -667,7 +668,7 @@ update_task(id=<taskId>, columnId: config.yougile.columns.dev_done)
 
 **Single task:**
 
-The final `Status:` line is gated on the parsed fix-status. `DevDone ✅` only renders when the headline is `REOPENED COMPLETE` (i.e. fix `Status: PASS` AND re-run suite green AND review approved). All other outcomes render `REOPENED APPLIED — <STATUS>` or `REOPENED HALTED — <STATUS>` and leave the YouGile column at InWork (or as the matching halt state).
+The final `Status:` line is gated on the parsed fix-status. `DevDone ✅` only renders when the headline is `REOPENED COMPLETE` (i.e. fix `Status: PASS` AND re-run suite green AND review approved). All other outcomes render `REOPENED APPLIED — <STATUS>` or `REOPENED HALTED — <STATUS>` and leave the GitHub status at InWork (or as the matching halt state).
 
 ```
 ═══════════════════════════════════════════════════════
@@ -764,13 +765,13 @@ When processing multiple reopened tasks:
 | Condition | Action |
 |-----------|--------|
 | Task has been through /nacl-tl-reopened 2+ times | Escalate to user, do not auto-fix |
-| /nacl-tl-fix cannot determine root cause | Post analysis to YouGile, escalate to user |
+| /nacl-tl-fix cannot determine root cause | Post analysis to the issue thread, escalate to user |
 | /nacl-tl-fix status is REGRESSION | Post failure, halt, do not auto-fix |
 | /nacl-tl-fix status is UNVERIFIED | Post advisory, halt, escalate to user |
 | /nacl-tl-fix status is NO_INFRA | Post advisory, halt, recommend test infra task |
 | /nacl-tl-fix status is RUNNER_BROKEN | Post advisory, halt, escalate as infra problem |
 | Review rejected 2 times after fix | Post details, leave in InWork, escalate |
-| Fix requires manual actions (env, infra) | Post instructions to YouGile, keep in InWork |
+| Fix requires manual actions (env, infra) | Post instructions to the issue thread, keep in InWork |
 | Git push fails | Post error, keep in InWork, escalate |
 
 Escalation always includes:
@@ -782,15 +783,15 @@ Escalation always includes:
 
 ## Edge Cases
 
-### No YouGile configured
-Skip all column movements and chat posting. Accept problem description from user as input (like `/nacl-tl-fix`). Report results locally only.
+### No GitHub Projects configured
+Skip all status movements and comment posting. Accept problem description from user as input (like `/nacl-tl-fix`). Report results locally only.
 
 ### No .tl/ directory
 Path B workflow. `/nacl-tl-fix` handles the "no docs" case via its L3 classification.
 
 ### Task already picked up by another process
-If task is NOT in the Reopened column when you try to process it (e.g., moved by another agent or human):
-- Log: "Task {CODE} is no longer in Reopened column (current column: {X}). Skipping."
+If task is NOT in the Reopened status when you try to process it (e.g., moved by another agent or human):
+- Log: "Task {CODE} is no longer in Reopened status (current status: {X}). Skipping."
 - Move to next task.
 
 ### Multiple modules affected
@@ -807,12 +808,12 @@ If the task has no UC association:
 
 ---
 
-## Without YouGile (Manual Mode)
+## Without GitHub Projects (Manual Mode)
 
-If the user invokes `/nacl-tl-reopened` without arguments and YouGile is not configured:
+If the user invokes `/nacl-tl-reopened` without arguments and GitHub Projects is not configured:
 
 ```
-No YouGile configured. To process a reopened task manually, describe the problem:
+No GitHub Projects configured. To process a reopened task manually, describe the problem:
 
   /nacl-tl-reopened "POST /api/orders returns 500 when cart is empty"
 
@@ -821,7 +822,7 @@ This will delegate to /nacl-tl-fix with your description.
 
 The skill then runs Steps 5-10 with:
 - Step 5: Plan based on user description
-- Steps 6, 9 (YouGile): skipped
+- Steps 6, 9 (GitHub Projects): skipped
 - Step 7: `/nacl-tl-fix "{user description}"`
 - Step 7.5: Parse fix status (mandatory — same branching applies)
 - Step 8: Review + stubs (only if Step 7.5 status is PASS or user confirmed BLOCKED)
@@ -833,8 +834,8 @@ The skill then runs Steps 5-10 with:
 
 - `nacl-tl-fix/SKILL.md` — primary delegation target (8-step spec-first bug fix); Step 8 status vocabulary: PASS / BLOCKED / UNVERIFIED / NO_INFRA / RUNNER_BROKEN / REGRESSION
 - `nacl-tl-verify/SKILL.md` — upstream: sends FAIL tasks to Reopened (Step 6)
-- `nacl-tl-ship/SKILL.md` — downstream: commit + push + PR + YouGile
+- `nacl-tl-ship/SKILL.md` — downstream: commit + push + PR + GitHub Projects
 - `nacl-tl-review/SKILL.md` — quality gate (code review)
 - `nacl-tl-stubs/SKILL.md` — quality gate (stub scanning)
 - `nacl-tl-core/references/tl-protocol.md` — agent contracts
-- `nacl-tl-core/templates/config-yaml-template.yaml` — config.yaml reference (has `reopened` column)
+- `nacl-tl-core/templates/config-yaml-template.yaml` — config.yaml reference (has `reopened` status)

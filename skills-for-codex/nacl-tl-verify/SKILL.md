@@ -2,7 +2,9 @@
 name: nacl-tl-verify
 description: |
   Orchestrate NaCl post-ship verification through code checks, E2E QA when
-  needed, report generation, and optional tracker updates. Use when verifying a
+  needed, report generation, and optional tracker updates. For NaCl projects
+  the tracker is GitHub Issues + Projects v2; see
+  `../nacl-tl-core/references/tracker-protocol.md`. Use when verifying a
   task, checking implementation evidence, or when the user says
   `/nacl-tl-verify`.
 ---
@@ -89,7 +91,7 @@ and the relevant task files before executing.
 
 - Source headline and status vocabulary outside the closed status set.
 - Guaranteed runtime-specific verification-code skill and tracker tools.
-- Runtime-specific task chat behavior.
+- Runtime-specific issue-thread posting behavior.
 - Model routing fields.
 
 ### Codex Replacement Behavior

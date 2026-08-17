@@ -3,7 +3,9 @@ name: nacl-tl-reopened
 description: |
   Process reopened NaCl TL items from an issue tracker or manual description,
   reproduce the failure, route repair through spec-first fixing, verify review
-  and stub gates, handle shipping gates, and report honestly. Use when handling
+  and stub gates, handle shipping gates, and report honestly. For NaCl
+  projects the tracker is GitHub Issues + Projects v2; see
+  `../nacl-tl-core/references/tracker-protocol.md`. Use when handling
   reopened bugs, failed verification returns, or compatibility with
   `/nacl-tl-reopened`.
 ---

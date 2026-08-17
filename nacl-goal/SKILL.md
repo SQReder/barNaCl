@@ -175,7 +175,7 @@ nacl-goal/checks/conduct.sh          --run-id <goal-run-id>     # ✅ scans clus
 Every check script:
 
 - Takes its positional args per the contract in `nacl-goal/aliases.md`
-- Reads its truth source directly (graph via Cypher, registry file, YouGile API, test runner)
+- Reads its truth source directly (graph via Cypher, registry file, GitHub API, test runner)
 - Prints stable, grep-friendly output followed immediately by a GOAL_PROOF block
 - Always exits 0 — the evaluator cannot see exit codes; GOAL_PROOF carries the actual status
 
@@ -247,7 +247,7 @@ Full text in `docs/guides/goal-permissions.md`. Brief summary:
 - Graph reads and writes scoped to current project
 - Branch commits
 - `gh pr create` (but never `gh pr merge`)
-- YouGile column moves within the project board
+- GitHub status moves within the GitHub Projects board
 
 ---
 
