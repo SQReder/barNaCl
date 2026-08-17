@@ -58,9 +58,15 @@ not an id. `.items[].content.number` is the issue number. `.items[].id` is
 the `PVTI_...` project-item id.
 
 ```bash
-gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 100 --format json \
+gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 500 --format json \
   --jq '[.items[] | select(.status == "<Status option name>") | {number: .content.number, title: .title, itemId: .id}]'
 ```
+
+`--limit` must bound the board, not the query: Done items accumulate forever,
+so a limit that a mature board outgrows silently truncates the result. 500 is
+the value used by every `item-list` call in this document — comfortably above
+the 200 the `reopened-drain` goal check already uses, and above any board this
+methodology produces.
 
 `status_key` (from `config.yaml → github.status.<key>`) is a GitHub Status
 option id (a short hex string, e.g. `f75ad846`), not the option name, and
@@ -118,7 +124,7 @@ reports them as short hex strings (observed: `f75ad846`, `47fc9ee4`,
 string.
 
 ```bash
-ITEM_ID=$(gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 100 --format json \
+ITEM_ID=$(gh project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 500 --format json \
   --jq ".items[] | select(.content.number == $ISSUE) | .id")
 gh project item-edit \
   --id "$ITEM_ID" \
@@ -131,6 +137,12 @@ gh project item-edit \
 `config.yaml → github.project_id` / `github.status_field_id` /
 `github.status.<key>` and are never rediscovered at runtime. Only `$ITEM_ID`
 is looked up per call, because it is per-issue.
+
+An empty `$ITEM_ID` from a successful `item-list` call means the issue is not
+on the project board — a distinct condition from an API failure. The Retry
+rule below fires on a non-zero exit, so this case consumes no retry
+attempts: report the issue as not on the board and stop, instead of calling
+`gh project item-edit --id ""` three times.
 
 ## Verb 5 — `create_task(title, body, labels, status_key)`
 

@@ -686,7 +686,7 @@ The final `Status:` line is gated on the parsed fix-status. `DevDone ✅` only r
 ║  nacl-tl-reopened — Batch Complete                        ║
 ║  Processed: {N} tasks                                ║
 ╠══════════════════════════════════════════════════════╣
-║  ✅ Fixed:    {list of task codes → DevDone}         ║
+║  ✅ Fixed:    {list of issue numbers → DevDone}      ║
 ║  ❌ Failed:   {list + reasons}                       ║
 ║  ⚠️ Escalated: {list — exceeded rework limit}        ║
 ╚══════════════════════════════════════════════════════╝

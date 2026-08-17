@@ -55,7 +55,8 @@ These flags appear across multiple TL skills. When designing a new skill, reuse 
 |------|---------|---------|
 | `--wave N` | Limit to wave number N | `nacl-tl-next`, `nacl-tl-full` |
 | `--feature FR-NNN` | Limit to a feature request | `nacl-tl-ship`, `nacl-tl-plan`, `nacl-tl-full`, `nacl-tl-conductor`, `nacl-tl-deliver` |
-| `--task UC###` or `CODE` | Limit to a single task | `nacl-tl-full`, `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
+| `--task UC###` | Limit to a single task | `nacl-tl-full` |
+| `--issue N` | Limit to a single GitHub issue | `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
 | `--pr N,N` | Specific PR numbers | `nacl-tl-release` |
 | `--items X,Y,Z` | Comma-separated item list | `nacl-tl-conductor` |
 | `--branch <name>` | Explicit branch name | `nacl-tl-conductor`, `nacl-tl-deliver` |

@@ -850,10 +850,10 @@ called_by:
   - user                                 # Ручной запуск
 
 parameters:
-  task_code: string                      # Номер issue (опционально)
+  issue_number: string                   # Номер issue (опционально)
   uc_id: string                          # UC ID (опционально)
   --all: flag                            # Обработать все задачи из Reopened
-  --task: string                         # Конкретная задача по номеру issue
+  --issue: string                        # Конкретная задача по номеру issue
   --yes: flag                            # Пропустить USER GATE
   --auto-ship: flag                      # Автоматически ship после фикса
   --dry-run: flag                        # Только анализ, без изменений

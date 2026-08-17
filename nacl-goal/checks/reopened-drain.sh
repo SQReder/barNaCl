@@ -13,8 +13,12 @@ for arg in "$@"; do
 done
 
 CONFIG="${CONFIG:-config.yaml}"
-OWNER=$(sed -n 's/^[[:space:]]*owner:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONFIG" 2>/dev/null | head -1)
-NUMBER=${BOARD_ID:-$(sed -n 's/^[[:space:]]*project_number:[[:space:]]*\([0-9]*\)$/\1/p' "$CONFIG" 2>/dev/null | head -1)}
+# The shipped config template emits owner: / project_number: with a trailing
+# "# ..." comment, so strip the comment before matching — same convention the
+# status_names awk block below uses (sub(/[[:space:]]*#.*$/, "")). Without the
+# strip a correctly configured board reads as an unreachable tracker.
+OWNER=$(sed -n 's/[[:space:]]*#.*$//; s/^[[:space:]]*owner:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONFIG" 2>/dev/null | head -1)
+NUMBER=${BOARD_ID:-$(sed -n 's/[[:space:]]*#.*$//; s/^[[:space:]]*project_number:[[:space:]]*\([0-9]*\)$/\1/p' "$CONFIG" 2>/dev/null | head -1)}
 
 # status_names.reopened is nested two levels under github: -> status_names:.
 # The plain "reopened:" key also exists under github: -> status: (option id,

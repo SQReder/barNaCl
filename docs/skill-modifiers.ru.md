@@ -55,7 +55,8 @@ NaCl-скиллы используют три парадигмы вызова. �
 |------|----------|----------------|
 | `--wave N` | Ограничить волной N | `nacl-tl-next`, `nacl-tl-full` |
 | `--feature FR-NNN` | Ограничить feature request | `nacl-tl-ship`, `nacl-tl-plan`, `nacl-tl-full`, `nacl-tl-conductor`, `nacl-tl-deliver` |
-| `--task UC###` или `CODE` | Ограничить одной задачей | `nacl-tl-full`, `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
+| `--task UC###` | Ограничить одной задачей | `nacl-tl-full` |
+| `--issue N` | Ограничить одним GitHub issue | `nacl-tl-reopened`, `nacl-tl-verify`, `nacl-tl-verify-code` |
 | `--pr N,N` | Конкретные номера PR | `nacl-tl-release` |
 | `--items X,Y,Z` | Список элементов через запятую | `nacl-tl-conductor` |
 | `--branch <name>` | Явное имя ветки | `nacl-tl-conductor`, `nacl-tl-deliver` |
