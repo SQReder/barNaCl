@@ -290,7 +290,7 @@ Run the verification command once **before applying any change**. Capture:
 - Current running state (container names, statuses, exit codes)
 - Relevant config diff if applicable (e.g., `docker compose config`, `terraform show`)
 
-Store in `/tmp/TECH-###-baseline.txt`. This is the reference for comparison after the change.
+Store in `/tmp/TECH-###-baseline.txt`. This is the reference for comparison after the change, and it feeds the verification record written in B.3.5 — do not discard it before that step.
 
 ### B.2: Implement Configuration (formerly B1)
 
@@ -321,13 +321,51 @@ If verification reveals problems, fix configuration, re-run verification, repeat
 git commit -m "fix(TECH-###): resolve [issue] in [component]"
 ```
 
+### B.3.5: WRITE VERIFICATION RECORD (PASS only)
+
+When B.3 completes cleanly (all expected resources present), write a durable
+verification record **before** producing the report. Console output alone is
+not evidence — the record is what the orchestrator forwards into the graph.
+
+Path: `.tl/tasks/TECH-###/verification.md` (repo-relative, committed).
+
+Content (all four sections mandatory):
+
+```markdown
+# TECH-### — Infrastructure Verification Record
+
+## Verification command
+[the exact command from B.0, verbatim]
+
+## Baseline (before change)
+[output captured in B.1 — trim to the relevant resource lines]
+
+## Post-change (after change)
+[output from the final B.3 run — trim to the relevant resource lines]
+
+## Resources verified
+- [resource / container / service]: [expected state] — confirmed
+- ...
+```
+
+**Commit** the record together with (or immediately after) the configuration:
+
+```bash
+git add .tl/tasks/TECH-###/verification.md
+git commit -m "docs(TECH-###): verification record"
+```
+
+The repo-relative path of this file is the value the `Regression test:` line
+carries for a Workflow-B PASS (see the report contract below). If the record
+was not written, the task is NOT a PASS — return to B.3.
+
 ### B.4: STATUS-AWARE OUTPUT
 
 Determine status from B.3 result:
 
 | Result | Status | Headline |
 |--------|--------|----------|
-| Verification command ran cleanly, all expected resources present | `PASS` | `DEV COMPLETE` |
+| Verification command ran cleanly, all expected resources present, verification record committed (B.3.5) | `PASS` | `DEV COMPLETE` |
 | Verification command ran but expected resources missing / config mismatch | Investigate and fix | Return to B.2 |
 | Verification command crashed or produced empty output | `RUNNER_BROKEN` | `DEV APPLIED — RUNNER_BROKEN` |
 | No verification command was documented | `NO_INFRA` | `DEV APPLIED — NO_INFRA` |
@@ -363,7 +401,7 @@ After completing the TDD or verification cycle, produce output with the followin
 
 When invoked with `--continue`, the agent re-works the task by **delegating to `/nacl:tl-fix`**. This skill no longer runs an inline test-after-change loop. The TDD/baseline/RED-first contract lives in `nacl-tl-fix`; this skill is a thin wrapper that builds the problem description, invokes the fix sub-agent, and propagates the resulting six-status into `result.md` and `status.json`.
 
-**Why delegation:** the previous "apply the fix, run tests or verification" inline loop was test-after-change with no required RED-first test, no captured baseline, and no failure-set comparison — the same dishonesty class that triggered the 0.10.0 regression. `/nacl:tl-fix` already implements the hardened six-status contract; reusing it is the correct path. For TECH-tasks whose review issues are infrastructure-only (Workflow B applies and there is no testable code to regress against), the fix sub-agent will resolve to `NO_INFRA` and this skill records that honestly rather than synthesising a PASS.
+**Why delegation:** the previous "apply the fix, run tests or verification" inline loop was test-after-change with no required RED-first test, no captured baseline, and no failure-set comparison — the same dishonesty class that triggered the 0.10.0 regression. `/nacl:tl-fix` already implements the hardened six-status contract; reusing it is the correct path. For TECH-tasks whose review issues are infrastructure-only (Workflow B applies and there is no testable code to regress against), the fix sub-agent resolves via its infrastructure verification path (Path C): it re-runs the task's documented verification command (baseline → fix → clean re-run), updates the committed `.tl/tasks/TECH-###/verification.md` record with a "Fix re-verification" section, and returns `PASS` with `Regression test: verification: <path>` — which orchestrators map to `verify-GREEN:<path>` evidence. `NO_INFRA` remains the honest outcome only when the task has no documented verification command at all; this skill records that rather than synthesising a PASS.
 
 ### Continue Pre-Checks
 
@@ -596,12 +634,22 @@ Verification:
   Runner:           [exact scripts.test command or verification command, or "none — NO_INFRA"]
   Baseline:         [N tests collected, K failing] or [service states] or "skipped (NO_INFRA)"
   Regression test:  [repo-relative path of test written by /nacl:tl-regression-test
-                     mode=feature-dev | "none — UNVERIFIED" | "n/a — NO_INFRA"]
+                     mode=feature-dev | "verification: <repo-relative path>" (Workflow B
+                     PASS only — path of the committed verification record from B.3.5)
+                     | "none — UNVERIFIED" | "n/a — NO_INFRA"]
   Postfix:          [N tests collected, K failing] or [service states] or "skipped"
   Baseline diff:    [list of transitions, or "none — UNVERIFIED", or "pre-existing: [list] — BLOCKED"]
   New failures:     [list — only if REGRESSION; otherwise "none"]
 
 The `Regression test:` line is **mandatory** when Status ∈ {PASS, UNVERIFIED, BLOCKED}. Orchestrators (`nacl-tl-conductor`, `nacl-tl-full`) parse it verbatim and forward it into `Task.verification_evidence` in the graph (see `${CLAUDE_PLUGIN_ROOT}/nacl-core/SKILL.md` § Task.verification_evidence). The path must be repo-relative.
+
+Value selection is workflow-determined, not free-form:
+
+- **Workflow A PASS** → the regression-test path written by the `nacl-tl-regression-test` skill.
+- **Workflow B PASS** → `verification: <repo-relative path>` pointing at the committed
+  verification record from B.3.5 (orchestrators derive `verify-GREEN:<path>` from it).
+- Any other value on a PASS report — including improvised forms like `n/a — Workflow B` —
+  is a contract violation: the orchestrator will HALT rather than write `done`.
 
 Commits: N
   - feat(infra): description

@@ -229,9 +229,9 @@ are the canonical episodes these gates exist to prevent.
 | 4 | `/nacl-sa-validate full` reports overall verification status `FAILED` — that skill's closed-vocabulary token for "any requested level has unresolved `CRITICAL` findings". Read that field; the report emits no other status line for this gate to match. | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
 | 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a recorded golden-path walk **against the version being released**, for every UC where the W3 matrix marks `PROD_GOLDEN_PATH` mandatory. **Source of truth:** `production.golden_path` in *this run's* `.tl/release-status.json`, bound to the deployed build via `production.deployed_sha` (which Step 6 asserts equals the commit being tagged) — never the `tl-qa` aggregate, which is written per task before the merge and therefore cannot attest any release version (see "Why the QA aggregate cannot satisfy this gate" below). **Evaluated where the evidence can exist:** Step 3c in `deploys_from: merge` topology (after main deployed), Step 6.5 in `deploys_from: tag` (after the tag deployed). | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid (unexpired, well-formed) exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci` matching what is actually skipped. | `RELEASE HALTED — UNVERIFIED (skipped-pr-without-prototype-exception)` or `(skipped-ci-without-prototype-exception)` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
-| 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports an `L8` finding — at least one node carries `review_status='stale'` (a UC/entity/endpoint changed upstream and its dependents were never re-synced; typically Tasks whose source UC moved but were never re-planned). This is distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 is specifically "a recorded change has un-propagated dependents." Clear by running `/nacl-tl-plan` (regenerates stale tasks) or re-reviewing the flagged nodes. | `RELEASE HALTED — UNVERIFIED (stale-downstream)` | `stale-downstream` |
+| 7 | **Stale downstream of an unreviewed change.** `/nacl-sa-validate full` reports a blocking `L8` finding. Two distinct arms: **(7a)** `L8.1` — a node carries `review_status='stale'`, i.e. un-built work whose source spec moved and which was never re-planned. Clear by running `/nacl-tl-plan`. **(7b)** `L8.1b` returned `CRITICAL` — the `spec_drift` backlog (shipped code whose spec moved under it) has outgrown `validation.spec_drift_budget` on count or age. Re-planning cannot clear these; clear them by recording a review verdict per `nacl-tl-fix` Step 7.5b. An `L8.1b` `WARNING` does **not** block. This is distinct from #4 (any CRITICAL) and #3 (snapshot vs live count): #7 is specifically "a recorded change has un-propagated dependents." | `RELEASE HALTED — UNVERIFIED (stale-downstream)` or `(spec-drift-backlog)` | `stale-downstream` or `spec-drift-backlog` |
 
-> Conditions #4 and #7 both surface through `/nacl-sa-validate full`: #4 is the generic "any CRITICAL" gate, #7 names the staleness CRITICAL (L8) specifically so the refusal headline tells the operator *what* to do (run `tl-plan`) rather than just "validation failed." If L8 fires, prefer the `stale-downstream` headline.
+> Conditions #4 and #7 both surface through `/nacl-sa-validate full`: #4 is the generic "any CRITICAL" gate, #7 names the staleness CRITICAL (L8) specifically so the refusal headline tells the operator *what* to do rather than just "validation failed." If L8 fires, prefer the L8 headline — `stale-downstream` for 7a (the remedy is `tl-plan`), `spec-drift-backlog` for 7b (the remedy is a review verdict, which `tl-plan` cannot supply). Naming the wrong one sends the operator to a skill that cannot close the finding.
 
 ### Condition #2 is type-aware (fix PRs prove verification differently)
 
@@ -353,7 +353,7 @@ required fields are:
 Recognised gate names for `affected_gates` (W4 release-skill set):
 `skipped-pr`, `skipped-ci`, `upstream-sync-unverified`,
 `upstream-qa-unverified`, `graph-stale`, `sa-validate-critical`,
-`missing-prod-golden-path`, `stale-downstream`. (The cross-skill set — `repo-checks-RED`,
+`missing-prod-golden-path`, `stale-downstream`, `spec-drift-backlog`. (The cross-skill set — `repo-checks-RED`,
 `wire-evidence-missing`, `LIVE_PROVIDER_SMOKE`, etc. — is documented
 in `.tl/exceptions/_template.yaml` header.)
 
@@ -1316,6 +1316,30 @@ cannot prove the graph stayed fresh and refuses with
 from Step 0, which captures it. The next release captures its own
 baseline at its own Step 0 and never reads this one.
 
+**`graph.status` is a closed vocabulary.** The only values this skill
+may read or write are `pending`, `done`, and `blocked`. Before
+trusting a resumed `release-status.json`, validate the field:
+
+- a value outside that set — `skipped`, `warn`, `deferred`, anything
+  invented by an operator pass — is **not** a completed gate. Refuse
+  with `Status: BLOCKED (graph-status-invalid)` and state the value
+  found.
+- `blocked` is only sanctioned when `.tl/exceptions/` holds a valid,
+  unexpired exception whose `affected_gates` includes `graph-stale`
+  and/or `stale-downstream`, matching what is actually being bypassed.
+  Without it, refuse with
+  `Status: BLOCKED (graph-skipped-without-exception)`.
+- `done` without a `baseline` block is the corrupt state above.
+
+This is a real bypass, not a hypothetical: a shipped release was
+observed carrying
+`"graph": {"status": "skipped", "note": "graph stamping not run in
+this operator pass — orchestrator to follow up"}` with `exceptions: []`
+and no baseline. A free-text note in a state file is not an exception,
+and the strict-only rule above (no `--skip-*` flag, no inline override)
+is worth nothing if an unrecognised status value walks straight
+through. Validate the enum, or the gate is advisory.
+
 → **Output:** count of IntakeItem nodes stamped with the release version
 
 ---
@@ -1483,6 +1507,7 @@ Merge:
   ---  ---------------------------------  -------  -----------  ---------------
   #42  feat: UC-028 Funnel event tracking squash   PASS         test-GREEN (regression test path: .tl/tasks/UC028/regression-test.md)
   #45  feat: UC-029 Scene prompt display  squash   PASS         test-GREEN (regression test path: .tl/tasks/UC029/regression-test.md)
+  #46  feat: TECH-013 Docker Compose stack squash  PASS         verify-GREEN (verification record: .tl/tasks/TECH013/verification.md)
 
 Deploy:
   CI: passed (4m 22s)
@@ -1532,11 +1557,17 @@ a reminder line only. If the query returns no rows, print `Risk reminders: none`
 | Evidence level | Meaning |
 |----------------|---------|
 | `test-GREEN` | Regression test ran RED→GREEN; path recorded in graph |
+| `verify-GREEN` | Infrastructure verification command re-ran cleanly post-change (Workflow B); verification record path recorded in graph. NOT a verification gap. |
 | `test-UNVERIFIED` | Tests passed but no RED→GREEN artifact in graph |
-| `no-test` | No test file found; UC shipped under explicit user override |
+| `no-test` | Legacy (pre-W4 graphs only): shipped under the since-removed user override |
 | `unknown` | Graph node existed but `verification_evidence` field is null/empty |
 
-If any UC in the merged set has evidence level `no-test` or `unknown`, append a footer line:
+Parsing: prefix `test-GREEN:` → `test-GREEN` (path extracted); prefix `verify-GREEN:` →
+`verify-GREEN` (path extracted); literal `test-UNVERIFIED` / `no-test` → as-is;
+null/empty/unrecognised → `unknown`.
+
+If any UC in the merged set has evidence level `no-test` or `unknown`, append a footer line
+(`verify-GREEN` does NOT trigger this footer):
 ```
 Verification gaps: UC-029 (no-test), UC-031 (unknown) — review before next release.
 ```

@@ -102,18 +102,37 @@ prevent.
 
 ### Commands
 
-Run all three on the wave-tip commit, in this order:
+Resolve the repo-wide command triple (lint / typecheck / test) through
+this priority chain, then run all three on the wave-tip commit, in this
+order:
 
-```
-pnpm -r lint
-pnpm -r typecheck
-pnpm -r test
-```
+1. **`config.yaml` → `repo_checks.lint` / `repo_checks.typecheck` /
+   `repo_checks.test`** — the project's declared repo-wide commands
+   (covers turbo/nx/make wrappers and any non-standard layout). Each
+   key that is present is used verbatim.
+2. **Otherwise, derive from the repository root's package manager** —
+   read the `packageManager` field of the root `package.json`; if
+   absent, detect by lockfile:
 
-The commands are **literal**. Do not substitute `npm` for `pnpm`, do
-not drop the `-r` (recursive across workspaces), do not skip a stage
-because "the project doesn't have that script." Each missing script
-counts as `unrunnable`, not as `pass`.
+   | Detected | lint | typecheck | test |
+   |---|---|---|---|
+   | pnpm (`pnpm-lock.yaml`) | `pnpm -r lint` | `pnpm -r typecheck` | `pnpm -r test` |
+   | npm (`package-lock.json`) | `npm run lint --workspaces` | `npm run typecheck --workspaces` | `npm run test --workspaces` |
+   | yarn (`yarn.lock`) | `yarn workspaces run lint` | `yarn workspaces run typecheck` | `yarn workspaces run test` |
+
+   Do NOT add `--if-present` or any flag that turns a missing script
+   into silent success — a missing script MUST fail the command.
+3. **Neither source resolves** (no `repo_checks.*` keys, no
+   `packageManager`, no recognised lockfile) → the triple is
+   `unrunnable` (see Gate Decision below).
+
+Once resolved, the three commands are **literal**. Do not swap in a
+different runner mid-review, do not drop the workspace-recursive flag,
+do not skip a stage because "the project doesn't have that script."
+Each missing script counts as `unrunnable`, not as `pass`. The chain
+above selects the project's own commands (per the config-first
+discipline of the stack-de-prescription release); it is NOT a license
+to substitute a runner the project did not declare or detectably use.
 
 ### Gate Decision
 
@@ -122,7 +141,7 @@ counts as `unrunnable`, not as `pass`.
 | All three commands run AND all three exit 0 | **PROCEED** to stub gate; record `repo-checks-GREEN:<wave-tip-commit>` as evidence |
 | Any command exits non-zero (red checks) | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (repo-checks-RED)` |
 | Any command did not run (unrun, missing script, runner crash) | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (repo-checks-UNRUN)` |
-| Any command is unrunnable on this workspace (e.g. no pnpm, no workspace root) | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (repo-checks-UNRUNNABLE)` |
+| Any command is unrunnable on this workspace (e.g. resolved package manager not installed, no workspace root, no resolvable command source per the priority chain) | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (repo-checks-UNRUNNABLE)` |
 
 **VERIFIED refused if repo checks are red/unrun on wave-tip — override
 requires signed exception (W4).** The signed-exception schema is
@@ -134,10 +153,13 @@ through it the same way.
 
 ### Recording the Evidence
 
-When all three commands pass on the wave-tip commit, write the literal
-string `repo-checks-GREEN:<commit-sha>` to the review artifact (the
-`Evidence` section) and to `Task.verification_evidence` alongside any
-test-GREEN payload already written. The evidence taxonomy entry is in
+When all three resolved commands pass on the wave-tip commit, write the
+literal string `repo-checks-GREEN:<commit-sha>` to the review artifact
+(the `Evidence` section) and to `Task.verification_evidence` alongside
+any test-GREEN payload already written. The evidence means "the
+project's resolved repo-wide lint/typecheck/test triple all exited 0 on
+this commit" — it is not tied to any particular package manager. The
+evidence taxonomy entry is in
 `skills-for-codex/references/verification-evidence.md`.
 
 When the gate refuses VERIFIED, write the closed Codex `Status: BLOCKED`
@@ -152,7 +174,7 @@ PASS-family headline.
 `project_kind: prototype`. **The repo-wide check gate applies in both
 modes.** `project_kind: prototype` only governs the W4 PR/CI carve-outs
 for direct-strategy releases; it does NOT relax local repo-check
-expectations. A prototype with red `pnpm -r typecheck` still has
+expectations. A prototype with a red repo-wide typecheck still has
 VERIFIED refused at this gate.
 
 See `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/config-schema.md` for the `project_kind`
@@ -193,6 +215,15 @@ is set on the UseCase node in the graph:
   intentional URL-only or embed-only UC; each such exemption
   requires a signed exception under the W4 schema referencing the
   operational context (invitation link, partner iframe, etc.).
+- A `Screen` reached from the UC via `HAS_SCREEN` has `formless = true`
+  — the screen renders no Form **by specification** (splash / 404 /
+  landing; a stub Form is forbidden by the no-stubs-in-docs rule), so
+  Condition 1 (an unreachable *Form*) is inapplicable — there is no
+  Form to reach. This is self-justifying: the `formless=true` flag is
+  the spec record, so no signed W4 exception is required (sa-validate
+  L10.2 already exempts formless screens from the `RENDERS -> Form`
+  requirement). Condition 2 STILL applies, read against the screen
+  route (see below).
 
 An affected UC that is NOT exempt and that fails either of the two
 conditions above triggers refusal.
@@ -212,6 +243,10 @@ MATCH (uc)-[:ACTOR]->(role:SystemRole)
 WHERE coalesce(role.name, '') <> 'SYSTEM'
   AND coalesce(uc.has_ui, true) = true
   AND NOT coalesce(uc.entrypoint_type, '') IN ['deep-link-only', 'embed-only']
+  AND NOT EXISTS {
+    MATCH (uc)-[:HAS_SCREEN]->(scr:Screen)
+    WHERE coalesce(scr.formless, false) = true
+  }
 OPTIONAL MATCH (uc)-[:USES_FORM]->(f:Form)
 OPTIONAL MATCH (c:Component)-[:HAS_INBOUND_ACTION]->(f)
 WITH uc, f, collect(DISTINCT c) AS inbound_components
@@ -256,6 +291,15 @@ The check is satisfied when at least one QA evidence artifact for the
 UC explicitly records a navigation step from a parent screen to the
 UC's Form via a captured `HAS_INBOUND_ACTION` affordance.
 
+**Formless screens.** When the UC's screen is `formless = true` there
+is no Form to navigate *to*; the natural entrypoint is entry onto the
+**screen route** itself. Acceptable evidence is a QA artifact that
+reaches the screen's canonical route through the app — a nav item, a
+link, or, for a **root entrypoint** (`route = '/'`), direct navigation
+to the root, which IS the natural entry (nothing sits above the root to
+click through from). A non-root formless screen with no in-app path to
+its route still fails Condition 2.
+
 The reviewer reads the QA artifacts (`.tl/tasks/UC###/qa-*.md` and
 linked screenshots / Playwright traces). Acceptable evidence shapes:
 
@@ -284,6 +328,7 @@ above (not failed).
 | Condition 1 holds, and no QA artifact exists yet for a non-exempt affected UC (first-pass review precedes QA) | **PROCEED (Condition 2 DEFERRED)**; record `nav-actions-C2-DEFERRED:<uc_id>` as evidence; PASS-family headline allowed; the deferred natural-entrypoint check is discharged downstream by `nacl-tl-qa` (rewrites the marker → `nav-actions-GREEN` or fails) and backstopped by `nacl-tl-ship` (refuses on an unresolved marker) |
 | Condition 1 holds, a QA artifact exists, but Condition 2 fails for any non-exempt affected UC | **REFUSE** VERIFIED — emit `REVIEW APPLIED — BLOCKED (nav-actions-no-natural-entrypoint-evidence)`; verdict is `CHANGES REQUESTED` |
 | UC is exempt under `actor=SYSTEM` / `has_ui=false` / `entrypoint_type ∈ {deep-link-only, embed-only}` AND the exemption is recorded on the UseCase node OR carried by a signed exception (W4) | **EXEMPT**; record `nav-actions-EXEMPT:<uc_id>:<reason>` and proceed |
+| UC's `HAS_SCREEN` screen has `formless=true` (self-justifying; no signed exception) AND Condition 2 holds against the screen route | **EXEMPT** for Condition 1; record `nav-actions-EXEMPT:<uc_id>:formless` and proceed. If Condition 2 fails, refuse as usual (`nav-actions-no-natural-entrypoint-evidence`) |
 
 **VERIFIED refused if nav-actions are missing (Condition 1), or if a
 QA artifact exists and its evidence does not reference a natural
@@ -591,7 +636,26 @@ Verify:
 3. Run `git log --format="%ae" -- <production_file>` for each production source file to collect author emails.
 4. Compute overlap: what fraction of test-file commits share an author with production-file commits for the same UC?
 
-**Classification:**
+**Single-identity pre-check (before computing overlap):** run
+`git log --format="%ae" | sort -u` for the whole repository. If every
+commit shares one author identity — the normal case for agent-driven
+development, where all agents commit as the same git user — the overlap
+metric is trivially 100% and carries no signal. Do NOT raise the MAJOR
+flag from it. Instead record in the review artifact:
+
+```
+Test author independence: uninformative (single-identity repo)
+```
+
+and verify the **structural seam** in its place: the dev result
+(`result-be.md` / `result-fe.md` / `result.md`) must show the regression
+test was written through the test-author sub-agent seam (the
+`nacl-tl-regression-test` skill, invoked as a separate sub-agent — the
+fix/feature author is never the test author). Missing seam evidence on a
+single-identity repo IS a **MAJOR flag** (same report block and Recommend
+line as below).
+
+**Classification (multi-identity repos):**
 
 | Overlap | Action |
 |---------|--------|
@@ -619,6 +683,21 @@ Recommend: `/nacl:tl-regression-test --retroactive UC###`
 **Downstream contract:** `nacl-tl-ship` and `nacl-tl-deliver` MAY read the MAJOR test-author flag from the review artifact and gate progression on it (e.g., require the retroactive regression test to be filed before shipping). Whether they enforce this gate is their decision; this skill's obligation is to surface the flag and the recommendation so downstream consumers can act on it.
 
 This check is non-blocking at the review layer. A MAJOR flag does not prevent REVIEW COMPLETE or APPROVED, but it must appear in the review artifact and is visible to downstream consumers.
+
+**Relation to the Step 8b headline and P4:** the test-author flag does NOT
+change the headline. The headline reflects the completeness of the
+verification (per 8b's preamble), and an author-overlap flag does not make
+the verification incomplete — the tests ran, passed, and carry RED→GREEN
+evidence. With everything else green the headline remains `REVIEW COMPLETE`
+and `APPROVED` remains reachable under P4. This is NOT the removed
+"proceed but flag in report" loophole returning: P4 is untouched — a
+non-`REVIEW COMPLETE` headline still forbids `APPROVED`; the author-overlap
+signal simply is not a headline condition. Its enforcement surface is the
+review artifact (the MAJOR block + the mandatory Recommend line) and the
+downstream ship/deliver gates described above. Rationale for non-blocking:
+author overlap is a git-history fact — re-running the dev agent cannot
+clear it, so a blocking reading has no terminating path through the
+orchestrator retry loops.
 
 ### Step 7: Document Issues
 
@@ -673,10 +752,19 @@ or when issues exist:
 Workflow status: `REVIEW COMPLETE`. Code judgment: `CHANGES REQUESTED`. Action required: address 3 BE-3 stub-justifications.
 ```
 
-or when the runner could not fully verify a genuine coverage gap (note: this is NOT the test-author-independence flag, which is non-blocking and stays `REVIEW COMPLETE`):
+or when the runner could not fully verify (P4: a non-`REVIEW COMPLETE`
+headline forbids `APPROVED`; note: this is NOT the test-author-independence
+flag, which is non-blocking and stays `REVIEW COMPLETE`):
 
 ```
-Workflow status: `REVIEW APPLIED — UNVERIFIED (no test imports the changed files)`. Code judgment: `CHANGES REQUESTED`. Action required: add regression coverage for the changed files.
+Workflow status: `REVIEW APPLIED — UNVERIFIED (no test imports the changed files)`. Code judgment: `CHANGES REQUESTED`. Action required: `/nacl:tl-regression-test --retroactive UC###`.
+```
+
+or when everything is green but the test-author flag was raised (the flag
+does not change the headline — see Step 6b):
+
+```
+Workflow status: `REVIEW COMPLETE`. Code judgment: `APPROVED`. Action required: recommended — retroactive regression test (see Next Steps).
 ```
 
 The "Action required" field summarises the most urgent next step. If there are none, write `none`. This line MUST appear as the first content line of the review artifact's summary section.
@@ -1130,15 +1218,15 @@ Before deep review, verify these first:
 - [ ] Result file exists; status is `ready_for_review`
 
 ### Repo-wide Check Gate
-- [ ] `pnpm -r lint` run on wave-tip commit; exit 0 captured
-- [ ] `pnpm -r typecheck` run on wave-tip commit; exit 0 captured
-- [ ] `pnpm -r test` run on wave-tip commit; exit 0 captured
+- [ ] Resolved repo-wide lint command run on wave-tip commit; exit 0 captured
+- [ ] Resolved repo-wide typecheck command run on wave-tip commit; exit 0 captured
+- [ ] Resolved repo-wide test command run on wave-tip commit; exit 0 captured
 - [ ] `repo-checks-GREEN:<commit-sha>` recorded as evidence OR `REVIEW APPLIED — BLOCKED (repo-checks-*)` emitted
 - [ ] No signed-exception override accepted at this layer without W4 schema validation
 
 ### Nav-actions Consumer Check (W7)
 - [ ] Affected UC ids identified for the current review
-- [ ] Exemption flags read from graph (`actor`, `has_ui`, `entrypoint_type`)
+- [ ] Exemption flags read from graph (`actor`, `has_ui`, `entrypoint_type`, `Screen.formless`)
 - [ ] `nav_actions_consumer_check` Cypher run; empty result OR every blocker covered by exemption / signed exception
 - [ ] QA evidence inspected for at least one natural-entrypoint path per non-exempt affected UC **when a QA artifact exists**; if QA has not yet run, Condition 2 is deferred (not failed)
 - [ ] `nav-actions-GREEN:<uc-ids>` recorded OR `nav-actions-EXEMPT:<uc-id>:<reason>` per exempt UC OR `nav-actions-C2-DEFERRED:<uc-id>` per UC awaiting QA OR `REVIEW APPLIED — BLOCKED (nav-actions-*)` emitted

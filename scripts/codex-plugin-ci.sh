@@ -30,11 +30,15 @@ case ${1:-} in
       tests/codex-plugin/scripts/nacl-package-contract.test.mjs
       tests/codex-plugin/scripts/nacl-package-server.test.mjs
       tests/codex-plugin/scripts/nacl-project-routing.test.mjs
+      tests/codex-plugin/scripts/nacl-project-bootstrap.test.mjs
       tests/codex-plugin/scripts/nacl-production-binding.test.mjs
       tests/codex-plugin/scripts/nacl-public-mcp-bundle.test.mjs
       tests/codex-plugin/scripts/nacl-reviewer-fixtures.test.mjs
       tests/codex-plugin/scripts/nacl-server-access-source.test.mjs
       tests/codex-plugin/scripts/nacl-server-operation-authorization-source.test.mjs
+      tests/codex-plugin/scripts/nacl-skills-only-bundle.test.mjs
+      tests/codex-plugin/scripts/nacl-skills-only-bootstrap-docker-e2e.test.mjs
+      tests/codex-plugin/scripts/nacl-skills-only-windows.test.mjs
       tests/codex-plugin/scripts/nacl-submission-readiness.test.mjs
       tests/codex-plugin/scripts/nacl-vps-provision-r2.test.mjs
       tests/codex-plugin/scripts/nacl-vps-server-access-source.test.mjs

@@ -57,6 +57,328 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Removed
 - **`yougile-setup/`** CLI tool (427 lines of TypeScript). `gh` already handles authentication, project/field creation, and labels, so `/nacl-init` drives board setup directly. Dropped from the `build-cli` workflow matrix and the bug-report issue template's component list.
 
+## [2.27.0] — 2026-08-03
+
+**Staleness is stamped by task status, and shipped drift finally has an exit** —
+`tl-fix` no longer tells already-shipped tasks to re-plan, `L8` grades the two
+kinds of drift separately, and the release gate's `graph.status` becomes a closed
+vocabulary. Reproduced RED on a disposable Neo4j before the fix and closed GREEN
+after.
+
+### Fixed
+- **`tl-fix`: Step 5 stamps by task status — a one-file fix no longer flags a dozen
+  shipped tasks for re-planning.** `nacl-tl-fix` inherited `nacl-sa-feature`'s stamp
+  semantics, but the two have opposite code-state invariants: `sa-feature` changes spec
+  while the code does not yet exist, so every dependent task is a re-planning unit;
+  `tl-fix` changes spec AND code together and proves it GREEN before returning, so the
+  affected UC's shipped tasks are already current. Because the stamp matched
+  `(uc)-[:GENERATES]->(t:Task)` with no status filter, every task of the UC was marked
+  `'stale'` — including tasks shipped weeks earlier. But `'stale'` means "`tl-plan` must
+  regenerate this", and re-planning is not applicable to shipped code: `tl-plan`'s
+  shipped-stale path HALTs asking for a delta carrier that fix-origin staleness never
+  has, because the fix WAS the delta and it already shipped. The flags therefore had no
+  reachable exit and accrued. Measured on a live project: 87 flagged tasks, 67 of them
+  `status=done` (77%), six origins over eleven days, with release condition #7 red the
+  entire time — so every release in that window shipped past it, one recording
+  `graph.status="skipped"` with no exception and no baseline. A gate that blocks
+  everything blocks nothing. Step 5 now writes
+  `t.review_status = CASE WHEN shipped THEN 'spec_drift' ELSE 'stale' END`, where
+  `shipped` is `coalesce(t.status,'') IN ['done','verified-pending']`. Active-task
+  semantics are unchanged.
+- **`tl-fix`: Step 7.5b gains Arm B — the review verdict release condition #7 always
+  promised but no skill could perform.** #7's remedy text has always offered "or
+  re-reviewing the flagged nodes", yet nothing in the framework could record that a node
+  was reviewed and found correct, so regeneration was the only exit even when the right
+  answer was "nothing to do". Phase A already traverses the UC's impact; it now carries
+  one verdict per shipped task — `resynced` (folds into Arm A), `still-correct`, or
+  `needs-rework` (re-stamped `'stale'` as a genuine planning unit). A `still-correct`
+  verdict advances `planned_from_version` in the same write (pfv-advance contract) and
+  stamps `reviewed_by` / `reviewed_at`, so the close is auditable against its `:Decision`
+  instead of being an untraceable flag removal. The write is guarded on `spec_drift` and
+  never touches `status`, `commit`, or `verification_evidence` — a verdict is not a
+  re-opening. Both clear arms now hold the UC flag until **both** `'stale'` and
+  `'spec_drift'` have drained.
+- **`tl-release`: `graph.status` is a closed vocabulary.** The strict-only rule (no
+  `--skip-*` flag, no inline override) was worth nothing while an unrecognised status
+  value walked straight through: a shipped release was observed carrying
+  `"graph": {"status": "skipped", "note": "graph stamping not run in this operator
+  pass"}` with `exceptions: []` and no baseline. Only `pending` | `done` | `blocked` are
+  now readable or writable; anything else refuses with `graph-status-invalid`, `blocked`
+  without a signed exception covering `graph-stale`/`stale-downstream` refuses with
+  `graph-skipped-without-exception`, and `done` without a `baseline` block remains
+  `graph-baseline-missing`. A free-text operator note is not an exception.
+
+### Changed
+- **`sa-validate` L8 is split and proportional.** `L8.1` keeps CRITICAL but is scoped to
+  `'stale'` only. New **`L8.1b`** grades the `'spec_drift'` backlog against `config.yaml`
+  `validation.spec_drift_budget` (`max_count`, `max_age_days`): WARNING within budget,
+  CRITICAL past either bound, so the backlog drains or escalates and can never sit
+  permanently red-and-ignored. Treating shipped drift as CRITICAL made the gate red with
+  no reachable green, which is precisely what trains operators to skip it.
+- **Release condition #7 has two arms and a second token.** 7a (`stale-downstream`, remedy
+  `tl-plan`) and 7b (`spec-drift-backlog`, remedy the review verdict, which `tl-plan`
+  cannot supply). `spec-drift-backlog` is registered in the recognised `affected_gates`
+  set, so it can be covered by a signed exception like every other gate. Naming the wrong
+  arm sends the operator to a skill that cannot close the finding.
+- **`tl-conductor` P-S6** is documented as deliberately keyed on `'stale'` only — shipped
+  drift is graded by budget at release time rather than blocking every intake.
+- **Graph schema** documents `review_status: 'current' | 'stale' | 'spec_drift'` plus the
+  `reviewed_by` / `reviewed_at` verdict properties, on both the SA and TL side.
+- **pfv-advance contract** gains the review-verdict row: the one sanctioned clear where
+  no files were rewritten, bound by the same invariant. Its acceptance query now treats
+  both flags as open states.
+
+### Added
+- `nacl-init` migration check H seeds `validation.spec_drift_budget` (25 / 14 days),
+  add-only like check G. Skills fall back to the same defaults when the key is absent —
+  a missing budget is never read as "unlimited".
+- `tests/graph/regression-staleness-stamp-polarity.sh` — 7 cases against a real Neo4j,
+  extracting the Cypher under test from the shipped skill text at run time so the matrix
+  cannot drift from it. Pre-fix RED is specific: `done=stale`, `verified-pending=stale`,
+  `L8.1` lists shipped drift, verdict and `L8.1b` fences absent.
+- `scripts/tl-fix-stamp-polarity.test.mjs` — the CI-runnable structural half, guarding
+  the wiring and prose flow a Cypher harness cannot see (verdict fence lives in Phase B,
+  is guarded on `spec_drift`, and never mutates shipped state).
+
+### Known follow-up
+- `tl-fix` still lacks the `DEPENDS_ON*1..5` arm that `sa-feature` has, so tasks of
+  dependent UCs are not stamped when a fix moves their upstream spec — the false-negative
+  half of the same polarity defect. Deliberately sequenced after this release: it *raises*
+  stale counts and is only safe once shipped tasks stop generating noise.
+
+## [2.26.4] — 2026-07-23
+
+**Conductor P-S6 reconciliation gate made non-vacuous** — `tl-plan` now stamps
+`UseCase.intake_id`, the UseCase-side sibling of 2.26.3's `Task.intake_id` fix (DEF-B),
+reproduced RED on a disposable Neo4j before the fix and closed GREEN after (PR #34).
+
+### Fixed
+- **`tl-plan`: Step 2.4 now stamps `UseCase.intake_id` — the conductor's Phase-4.5 P-S6
+  staleness gate can actually fire.** P-S6 asserts "no node in this intake's UC closure
+  carries `review_status='stale'`" by anchoring on
+  `MATCH (uc:UseCase {intake_id:$intake})` — but no skill ever wrote `intake_id` to a
+  UseCase, so the anchor set was always empty, `count(n)=0` was vacuously true, and the
+  gate could never catch a stale downstream node (a dead gate). The stamp lands in the
+  SAME Step 2.4 statement that stamps `Task.intake_id`:
+  `SET uc.intake_id = coalesce($intakeId, uc.intake_id)` — optional and null-safe (a
+  standalone plan passes null and keeps any prior value). Because both writes share the
+  one `$intakeId` binding in one statement, the existing Step 2.4b post-write Task check
+  transitively proves the UC stamp landed — no separate UC re-read is needed. The site
+  was chosen over `sa-feature` deliberately: `sa-feature` runs BEFORE the conductor mints
+  the intake id (`tl-intake` → `sa-feature` creates FR+UCs → conductor Phase 0), so it
+  cannot resolve one; `tl-plan` runs under the conductor with `--intake` and touches
+  exactly the batch's UC closure. P-S6 and `nacl-tl-conductor` are unchanged — the gate
+  was written correctly; it lacked only the stamp it consumes. Scope matches DEF-B: the
+  feature/`tl-plan` path (bug-fix tasks from `tl-fix` still carry no `intake_id` — a
+  tracked separate follow-up).
+
+### Added
+- `tests/graph/regression-nav-actions-intake.sh` gains two cases: `uc-intake-stamp`
+  (RED pre-fix — `uc.intake_id` stays null after the Step 2.4 run) and
+  `uc-intake-preserve` (a null `$intakeId` must not clobber a prior UC value), still
+  extracting the Cypher under test from the shipped Step 2.4 fence at run time.
+  End-to-end, the verbatim P-S6 assertion returns FALSE (fires) for a stamped UC with a
+  stale downstream, TRUE (vacuous) when unstamped, and TRUE for a clean batch.
+
+### Chore
+- `plugin/` and `plugins/nacl/` regenerated. Codex `tl-plan` variant covered by the
+  existing `skills-for-codex/sync-exemptions/nacl-tl-plan.md` (principle-level
+  divergence — no Step 2.4 procedural detail). The `plugin-manifest` R10 slash-invocation
+  pin is kept frozen (net-new references use the no-slash skill-name form).
+
+## [2.26.3] — 2026-07-23
+
+**Three planning-contract defects fixed** — surfaced by a live conductor intake batch,
+each reproduced RED before the fix (on a disposable Neo4j, or as a structural guard) and
+GREEN after (PR #33).
+
+### Fixed
+- **`tl-review` / `sa-ui`: formless screens no longer false-BLOCK the nav-actions gate.**
+  The `nav_actions_consumer_check` gate — and its rule owner, `sa-ui` W7 and
+  `reachability.cypher` — treated a UC with no `USES_FORM` as a `no-form` blocker. A
+  formless screen (`has_ui=true`, `Screen.formless=true`) renders no Form BY SPECIFICATION,
+  so any formless-root UC (e.g. a landing page at `/`) drew a false
+  `BLOCKED (nav-actions-missing)`. A fourth, structural, self-justifying exemption — a
+  `HAS_SCREEN` screen with `formless=true` — is added as a `NOT EXISTS` carve-out in the
+  Cypher (mirroring `sa-validate` L10.2) and to every exemption list; Condition 2 (natural
+  entrypoint) is reformulated to read against the screen route (root `/` = direct entry).
+  A real Form that merely lacks an inbound action still blocks (`no-inbound-action`).
+- **`tl-plan`: Step 2.4 now stamps `Task.intake_id` deterministically.** The conductor's
+  Phase-4/4.5 gates filter `WHERE t.intake_id = $intakeId`, but the Task MERGE never wrote
+  the property — so a batch under-counted its own tasks (prompt-only instruction was
+  non-deterministic; measured 2-of-4 silent misses). The template gains
+  `t.intake_id = coalesce($intakeId, t.intake_id)` (optional, null-safe), a `--intake`
+  param with deterministic Configuration Resolution (arg → `.tl/conductor-state.json` →
+  null), and a post-write verification gate that HALTs on any unstamped planned task.
+  `intake_id` is added to the conductor-state schema and passed through by the conductor.
+- **`tl-fix` (L2): no more dangling stale stamp.** An L2 fix stamped a dependent task
+  `stale` + bumped `spec_version`, brought code to spec, then exited without clearing —
+  because the clear/advance write lived orphaned in Phase A/Step 5 while its prose said
+  "clear at Step 7", and Step 7 never ran it; the stamp later failed another session's
+  Phase-4.5 `P-S6`. The write moves into a new **Step 7.5b** that runs after GREEN
+  verification, gated on status, with partial-fix and graph-unreachable fallbacks (mirrors
+  `tl-reconcile` Step 3.4b). The Step 8 report reflects self-sync clearing.
+
+### Added
+- `tests/graph/regression-nav-actions-intake.sh` — disposable-Docker RED/GREEN matrix
+  (5 cases) for the formless exemption and `intake_id` stamping, extracting the Cypher
+  under test from the shipped skill artifacts at run time.
+- `scripts/tl-fix-phaseb-stale-clear.test.mjs` — CI structural guard (node `--test`) that
+  the clear/advance write is wired into Phase B / Step 7, not left orphaned in Phase A.
+
+### Chore
+- Codex mirrors (`skills-for-codex` + workflow overlays) applied per the sync topology;
+  `plugin/` and `plugins/nacl/` regenerated. The `plugin-manifest` R10 slash-invocation
+  pin is kept frozen (net-new `tl-plan` references use the no-slash skill-name form).
+
+## [2.26.2] — 2026-07-20
+
+**Three planning-contract defects fixed** — all surfaced in one live incremental-feature
+cycle (`sa-feature → tl-plan → tl-dev`) on a project with global UC numbering, reproduced
+RED on a disposable Neo4j before the fixes, GREEN after (PR #29).
+
+### Fixed
+- **`sa-feature`: collision-safe UC allocator.** `sa_next_uc_in_module` computed
+  `max(UC number WITHIN the module) + 1` with no check against other modules' UCs — on
+  projects that number UCs globally (ranges present-but-unused) it handed out an existing
+  sibling-module id. The query now keeps the module-local candidate (empty module starts at
+  `uc_range_start`), collision-checks it against ALL `UseCase` ids, and falls back to
+  global max + 1 on collision. Range-partitioned projects see no behavior change; the
+  divergent Step 2.5 / Step 3d variants are unified and the queries-file variant gains the
+  previously missing `uc_range_start` fallback. Mirrors the FR-id allocator's existing
+  global collision discipline.
+- **`tl-plan`: Step 2.4 preserves shipped tasks (stale+done policy).** The Task MERGE's
+  unconditional `SET` reset `status` and all six `phase_*` fields to `pending` on every
+  regen — reopening `done` tasks and contradicting Step 1.5b's "dev state survives"
+  promise. The template now preserves `status`/`phase_*` (and, untouched, `commit` /
+  `verification_evidence`) when `status IN ['done','verified-pending']`; other stale tasks
+  still reset. Step 1.5b gains the explicit policy: shipped stale tasks regenerate FILES
+  only (with a `## Delta since v<pfv>` section), the delta code is carried by a new task,
+  and reopening is operator-only — never a MERGE side effect.
+- **`tl-fix`/`tl-reconcile`: pfv-advance contract.** Clearing a task's stale flag after
+  self-syncing its files silenced Signal 2 while Signal 1
+  (`spec_version > planned_from_version`) kept firing forever — permanent false-positive
+  drift. The contract is codified in the provenance runbook (TL-core references): whoever
+  rewrites task files to `spec_version = N` AND clears the flag must
+  `SET planned_from_version = N` in the same write; whoever defers regen to planning
+  touches neither. Concrete write blocks added to `tl-fix` Step 7 (`$syncedTaskIds`) and
+  `tl-reconcile` new Step 3.4b (`$syncedUcIds`), plus a read-only acceptance query.
+
+### Added
+- `tests/graph/regression-uc-allocator-task-merge.sh` + anonymized global-numbering
+  fixture — disposable-Docker RED/GREEN matrix (8 cases) that extracts the Cypher under
+  test from the shipped artifacts at run time.
+
+### Chore
+- Scrubbed two pre-existing client-name references (runbook anecdote, test-fixture
+  comment); canary grep clean repo-wide.
+
+## [2.26.1] — 2026-07-17
+
+**The test-author-independence flag is unambiguously non-blocking.** A live UC review halted
+on a three-way contradiction inside `nacl-tl-review`: Step 6b declared the MAJOR flag
+non-blocking ("does not prevent REVIEW COMPLETE or APPROVED"), a Step 8b headline-table row
+mapped the same flag to `REVIEW APPLIED — UNVERIFIED` with APPROVED forbidden, and the worked
+example paired that UNVERIFIED headline with `APPROVED` — violating rule P4 on its own terms.
+
+### Fixed
+- **6b (non-blocking) wins; the 8b row is removed.** The headline reflects verification
+  completeness per 8b's own preamble, and author overlap does not make verification
+  incomplete — tests ran, passed, and carry RED→GREEN evidence. The blocking reading also
+  had no terminating path: orchestrator retry loops re-run the same dev agent, which can
+  never change git authorship, and never invoke the prescribed retroactive regression test.
+  **P4 is untouched** — a non-`REVIEW COMPLETE` headline still forbids `APPROVED`; the flag's
+  enforcement surface is the review artifact (MAJOR block + mandatory Recommend line) and the
+  declared ship/deliver gates.
+- **P4-violating worked example replaced** with a compliant UNVERIFIED → CHANGES REQUESTED
+  example plus a green-with-flag example (`REVIEW COMPLETE` + `APPROVED` + recommended
+  retroactive test).
+
+### Added
+- **Single-identity pre-check in 6b.** On repositories where every commit shares one author
+  identity (the normal agent-driven case), the git overlap metric is trivially 100% and
+  carries no signal: it is now recorded as "uninformative (single-identity repo)" instead of
+  MAJOR, and the reviewer verifies the structural seam in its place — the dev result must
+  show the regression test was authored through the separate test-author sub-agent. Missing
+  seam evidence on a single-identity repo is the MAJOR finding.
+
+### Docs
+- `skills-for-codex/nacl-tl-review` mirror synced; both plugin artifacts rebuilt.
+
+## [2.26.0] — 2026-07-17
+
+**Two conductor dead-ends removed: the review gate works on any package manager, and
+rejected infrastructure tasks can be re-worked back to PASS.** Both defects were found by a
+live conductor run on a 2.25.0 project that correctly halted and surfaced exact
+contradictions per the framework-defect protocol.
+
+### Fixed
+- **Repo-wide Check Gate is now stack-aware** (`nacl-tl-review`). The gate hardcoded literal
+  `pnpm -r lint/typecheck/test` with an explicit "do not substitute npm" rule and no operator
+  override — in an npm-workspaces project every review resolved to `repo-checks-UNRUNNABLE`
+  and VERIFIED was refused forever, contradicting the stack-de-prescription release (config
+  is the source of truth for commands). The command triple now resolves per stage:
+  `config.yaml repo_checks.{lint,typecheck,test}` → package-manager autodetect
+  (`packageManager` field, else lockfile: pnpm `-r` / npm `--workspaces` / yarn
+  `workspaces run`; never `--if-present`) → `unrunnable`. Strictness is unchanged: the chain
+  picks *which* commands run, never *whether* — a missing script still fails the stage, red
+  checks still refuse VERIFIED, and there is still no inline operator override.
+  `repo-checks-GREEN:<sha>` evidence semantics generalised accordingly.
+- **Workflow-B rework seam** (`nacl-tl-fix` **Path C**). A review-rejected infrastructure
+  TECH task had no sanctioned way back to PASS: `tl-dev --continue` delegates to `tl-fix`,
+  which resolved `NO_INFRA` for any layer without `scripts.test`, and the conductor sends
+  `NO_INFRA` to `failed`. 2.25.0 covered only the first pass. `tl-fix` gains Path C
+  (verification-based, mirrors Workflow B): when the affected layer has no test seam but the
+  TECH task carries a documented verification command, the fix runs baseline → fix → clean
+  re-run, appends a "Fix re-verification" section to the committed
+  `.tl/tasks/<ID>/verification.md`, and returns `PASS` with
+  `Regression test: verification: <path>` — which orchestrators already map to
+  `verify-GREEN:<path>` since 2.25.0. `NO_INFRA` now means "no tests AND no verification
+  command". Conductor and `tl-full` needed no changes.
+
+### Added
+- **`config.yaml` `repo_checks:` block** (`lint` / `typecheck` / `test`, each optional) —
+  documented in `nacl-tl-core/references/config-schema.md` and `docs/configuration.md`,
+  seeded by `nacl-init` from the detected package manager.
+
+### Docs
+- `skills-for-codex` mirrors synced (`nacl-tl-review`, `nacl-tl-fix`,
+  `references/verification-evidence.md`); both plugin artifacts rebuilt.
+
+## [2.25.0] — 2026-07-17
+
+**Infrastructure tasks can reach `done` again.** A verification-based infra TECH PASS
+(`nacl-tl-dev` Workflow B — Docker, CI/CD, environment config) had no valid value for the
+mandatory `Regression test:` line: the enumerated set was `<path> | "none — UNVERIFIED" |
+"n/a — NO_INFRA"`, none of which fits a verified-but-untested infra PASS. Since the
+W4-blocking-release removal of `'no-test'` evidence, `nacl-tl-conductor` and `nacl-tl-full`
+HALTed every such PASS as a contract violation — so a Wave-0 infra wave could never be
+carried to `done`. Found by a live conductor run that correctly halted and surfaced the
+contradiction instead of improvising evidence.
+
+### Added
+- **`verify-GREEN:<path>` evidence value** for Workflow-B (infrastructure) PASS, alongside
+  `test-GREEN:<path>`. `nacl-tl-dev` Workflow B gains step **B.3.5**: on a clean re-run of
+  the documented verification command it writes and commits a durable verification record
+  (`.tl/tasks/TECH-###/verification.md` — command, baseline output, post-change output,
+  resources confirmed) and reports `Regression test: verification: <path>`. Orchestrators
+  (`nacl-tl-conductor` Phase 3, `nacl-tl-full` TECH aggregation) derive
+  `verify-GREEN:<path>` from that line and write `t.status = 'done'`. `nacl-tl-release`
+  parses the new prefix; `verify-GREEN` is NOT a verification gap.
+
+### Fixed
+- **Conductor internal inconsistency**: a code comment still advertised `'no-test'` as a
+  valid evidence value that the same skill's prose declared no longer producible.
+- **Stale `no-test` taxonomy row** in `nacl-core` § Task.verification_evidence: now marked
+  legacy (readers keep parsing it for pre-W4 graphs; no skill produces it).
+- Workflow A (TDD), `NO_INFRA`, `RUNNER_BROKEN`, and `UNVERIFIED` semantics are unchanged;
+  UC (BE/FE) aggregation remains test-only.
+
+### Docs
+- `skills-for-codex` mirrors synced (`nacl-tl-dev`, `nacl-tl-full`,
+  `references/verification-evidence.md`); plugin artifact rebuilt.
+
+
 ## [2.24.0] — 2026-07-14
 
 **NaCl now works as a native Claude Code Desktop citizen.** Until this release the graph
