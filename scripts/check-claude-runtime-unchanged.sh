@@ -11,7 +11,7 @@ if [ "$#" -ne 0 ]; then
   exit 2
 fi
 
-audited_base=d8061ec2668c4cfdfa80b6f76e46e9420f68e5b9
+audited_base=b880bd98f6f86e095925d2a070d3b7907ca50272
 base_file=tests/codex-plugin/claude-frozen-base.txt
 if [ ! -f "$base_file" ]; then
   echo "Status: BLOCKED"
