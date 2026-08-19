@@ -133,7 +133,11 @@
 //     'no-form'                — UC has no USES_FORM edge,
 //     'no-inbound-action'      — Form exists but no HAS_INBOUND_ACTION edge,
 //     'unreachable-component'  — HAS_INBOUND_ACTION edges exist but every
-//                                source Component is NOT reachable from root
+//                                source Component is NOT reachable from root,
+//     'undetermined-shared-form' — the Form is shared by several UCs and the
+//                                only inbound edges carry no `uc`
+//                                discriminator; re-record them with `uc` to
+//                                state which UC each affordance triggers
 //   }
 //
 // =============================================================================
@@ -160,7 +164,11 @@ CALL {
 
 // Step 2: enumerate all actor-triggered UseCases.
 MATCH (uc:UseCase)-[:ACTOR]->(role:SystemRole)
-WHERE coalesce(role.name, '') <> 'SYSTEM'
+// System-actor exemption. The writer (nacl-sa-uc Step: system actors) creates
+// the role as 'SystemBot'; 'SYSTEM' is kept for graphs written before that
+// spelling was canonical. Test what the writer wrote — a reader comparing
+// against a literal the writer never emits exempts nothing.
+WHERE NOT coalesce(role.name, '') IN ['SystemBot', 'SYSTEM']
   // Formless screens (splash / 404 / landing) render no Form BY
   // specification, so the 'no-form' blocker below is inapplicable —
   // there is no Form to reach. Excluded here as a structural, self-
@@ -177,22 +185,37 @@ OPTIONAL MATCH (uc)-[:USES_FORM]->(f:Form)
 
 // Step 4: for each Form, check inbound HAS_INBOUND_ACTION edges from
 // reachable Components.
-OPTIONAL MATCH (c:Component)-[:HAS_INBOUND_ACTION]->(f)
+//
+// The edge carries a `uc` discriminator (the UseCase the affordance
+// triggers). When two UCs share one Form, an affordance recorded for one
+// must NOT answer for the other — that is exactly the gap this rule
+// exists to catch. Edges written before the discriminator existed
+// (r.uc IS NULL) satisfy the check only when the Form belongs to exactly
+// one UC (unambiguous); on a shared Form they yield
+// 'undetermined-shared-form' instead of a silent pass.
+OPTIONAL MATCH (c:Component)-[r:HAS_INBOUND_ACTION]->(f)
 WHERE c IN reachable_components
+  AND (r.uc = uc.id OR r.uc IS NULL)
 
 WITH uc, role, f,
      reachable_components,
-     collect(DISTINCT c) AS reachable_inbound_components
-WITH uc, role, f, reachable_inbound_components,
+     collect(DISTINCT CASE WHEN r.uc = uc.id THEN c END) AS uc_scoped_components,
+     collect(DISTINCT CASE WHEN r.uc IS NULL THEN c END) AS legacy_components,
+     size([(otherUc:UseCase)-[:USES_FORM]->(f) | otherUc]) AS form_uc_count
+WITH uc, role, f,
+     uc_scoped_components + legacy_components AS reachable_inbound_components,
      CASE
        WHEN f IS NULL THEN 'no-form'
-       WHEN size(reachable_inbound_components) = 0
-            AND NOT EXISTS { MATCH (:Component)-[:HAS_INBOUND_ACTION]->(f) }
+       WHEN size(uc_scoped_components) > 0 THEN NULL
+       WHEN size(legacy_components) > 0 AND form_uc_count <= 1 THEN NULL
+       WHEN size(legacy_components) > 0
+         THEN 'undetermined-shared-form'
+       WHEN NOT EXISTS {
+              MATCH (:Component)-[r2:HAS_INBOUND_ACTION]->(f)
+              WHERE r2.uc = uc.id OR r2.uc IS NULL
+            }
          THEN 'no-inbound-action'
-       WHEN size(reachable_inbound_components) = 0
-            AND EXISTS { MATCH (:Component)-[:HAS_INBOUND_ACTION]->(f) }
-         THEN 'unreachable-component'
-       ELSE NULL
+       ELSE 'unreachable-component'
      END AS reason
 
 WHERE reason IS NOT NULL
@@ -269,7 +292,8 @@ ORDER BY depth, menu_order, component_id;
 //
 // A UC may legitimately lack a navigation-tree entrypoint and still be valid:
 //
-//   - UC.actor = 'SYSTEM'                       (already excluded above)
+//   - system actor: (uc)-[:ACTOR]->(role) with role.name 'SystemBot'
+//     (canonical, written by nacl-sa-uc) or legacy 'SYSTEM' (excluded above)
 //   - UC.has_ui = false                         (machine-only UC; no Form)
 //   - UC.entrypoint_type IN ['deep-link-only',  (intentional URL-only access,
 //                            'embed-only']       e.g. invitation links)

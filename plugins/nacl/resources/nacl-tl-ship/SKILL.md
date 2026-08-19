@@ -148,7 +148,7 @@ If config.yaml missing → use all fallback defaults. If GitHub Projects is not 
    | NO_INFRA | HALT. Report: `SHIP HALTED — NO_INFRA`. Recommend fixing infra. |
    | RUNNER_BROKEN | HALT. Report: `SHIP HALTED — RUNNER_BROKEN`. Escalate. |
    | REGRESSION | HALT. Report: `SHIP INCOMPLETE — REGRESSION`. Do NOT ship. |
-   | Unknown / not found (no status.json AND no Task node in graph) | **HALT.** Report: `SHIP HALTED — UNVERIFIED (upstream status unknown)`. The previous "warn and proceed" backward-compat path has been removed (P5 + 0.14.0 contract). The operator must populate the graph or `.tl/status.json`, or invoke an explicit user-initiated path that knowingly accepts the unknown state. |
+   | Unknown / not found (no status.json AND no Task node in graph) | **HALT.** Report: `SHIP HALTED — TASK NOT REGISTERED (no Task node, no status.json entry — this work was never planned or registered, so there is no verification evidence to check)`. The previous "warn and proceed" backward-compat path has been removed (P5 + 0.14.0 contract). The remedy is to register the work, not to talk past the halt: run `/nacl-tl-plan` for UC/FR work, or hand-author a maintenance TECH task with the mandatory `synthetic=true` / `authored_by` provenance stamps (nacl-tl-plan Step 2.3, "Maintenance TECH tasks"), then populate its status. Only an explicit user-initiated path may knowingly accept the unregistered state. |
 
    **Local tests passing does NOT override prior UNVERIFIED/BLOCKED/unknown status.**
    Local tests are a sanity check, not a verification substitute.
@@ -599,8 +599,9 @@ Next step:
   SHIP APPLIED — UNVERIFIED
     — upstream UNVERIFIED or BLOCKED with operator override; PR annotated;
       auto-deploy refused regardless of `--deploy`.
-  SHIP HALTED — UNVERIFIED (upstream status unknown)
-    — no `.tl/status.json` AND no Task node in graph (P1 / P5).
+  SHIP HALTED — TASK NOT REGISTERED
+    — no `.tl/status.json` AND no Task node in graph (P1 / P5): the work was
+      never planned or registered, so there is nothing to verify against.
   SHIP HALTED — UNVERIFIED
     — operator declined the unverified-ship prompt at Step 1.0.
   SHIP HALTED — BLOCKED

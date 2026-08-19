@@ -179,6 +179,19 @@ CREATE INDEX index_degradationrule_trigger IF NOT EXISTS  FOR (n:DegradationRule
 // (:UseCase)-[:DEPENDS_ON]->(:UseCase)
 //   Use case depends on another use case.
 //
+// (:Module)-[:DEPENDS_ON {type: String, description: String}]->(:Module)
+//   Inter-module dependency (written by nacl-sa-architect Step 3.1).
+//
+// (:Component)-[:HAS_INBOUND_ACTION {uc: String, affordance: String,
+//                                    label: String, updated: DateTime}]->(:Form)
+//   User affordance that opens the form (nacl-sa-ui navigation Phase 3.3, W7).
+//   `uc` is part of the merge key: the UseCase this affordance triggers, so an
+//   affordance recorded for one UC never answers for another UC sharing the form.
+//
+// (:RuntimeTransition)-[:ACQUIRES_LOCK]->(:RuntimeLock)
+//   Runtime-contract subgraph (nacl-sa-uc runtime command; full shape in
+//   nacl-sa-uc/references/runtime-contract.cypher).
+//
 // (:UseCase)-[:ACTOR]->(:SystemRole)
 //   Use case is performed by a system role.
 //

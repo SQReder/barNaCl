@@ -208,8 +208,11 @@ UC per `--be` / `--fe` invocation, multiple for batch review). An
 affected UC is exempt only when one of the following exemption flags
 is set on the UseCase node in the graph:
 
-- `UseCase.actor = 'SYSTEM'` — machine-triggered, no user
-  affordance required.
+- The UC's actor is the system role — machine-triggered, no user
+  affordance required. Tested via the `ACTOR` edge: the related
+  `SystemRole.name` is `'SystemBot'` (the spelling `nacl-sa-uc`
+  writes) or legacy `'SYSTEM'`. This is a property of the related
+  role node, not a `UseCase.actor` property.
 - `UseCase.has_ui = false` — no Form attached.
 - `UseCase.entrypoint_type IN ['deep-link-only', 'embed-only']` —
   intentional URL-only or embed-only UC; each such exemption
@@ -240,7 +243,8 @@ Run the W7 reachability blocker query from
 // nav_actions_consumer_check
 MATCH (uc:UseCase) WHERE uc.id IN $affected_uc_ids
 MATCH (uc)-[:ACTOR]->(role:SystemRole)
-WHERE coalesce(role.name, '') <> 'SYSTEM'
+// 'SystemBot' is what nacl-sa-uc writes; 'SYSTEM' is legacy
+WHERE NOT coalesce(role.name, '') IN ['SystemBot', 'SYSTEM']
   AND coalesce(uc.has_ui, true) = true
   AND NOT coalesce(uc.entrypoint_type, '') IN ['deep-link-only', 'embed-only']
   AND NOT EXISTS {
@@ -248,7 +252,14 @@ WHERE coalesce(role.name, '') <> 'SYSTEM'
     WHERE coalesce(scr.formless, false) = true
   }
 OPTIONAL MATCH (uc)-[:USES_FORM]->(f:Form)
-OPTIONAL MATCH (c:Component)-[:HAS_INBOUND_ACTION]->(f)
+// Edge `uc` discriminator: an affordance recorded for another UC sharing
+// this Form must not answer for this one. Legacy edges (r.uc IS NULL)
+// count only when the Form belongs to a single UC — see
+// nacl-sa-ui/references/reachability.cypher ('undetermined-shared-form').
+OPTIONAL MATCH (c:Component)-[r:HAS_INBOUND_ACTION]->(f)
+WHERE r.uc = uc.id
+   OR (r.uc IS NULL
+       AND size([(o:UseCase)-[:USES_FORM]->(f) | o]) <= 1)
 WITH uc, f, collect(DISTINCT c) AS inbound_components
 WHERE f IS NULL OR size(inbound_components) = 0
 RETURN uc.id AS uc_id,

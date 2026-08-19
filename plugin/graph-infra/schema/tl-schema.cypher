@@ -40,8 +40,10 @@ CREATE INDEX index_task_wave IF NOT EXISTS  FOR (n:Task) ON (n.wave);
 // Task.title — lookup by name
 CREATE INDEX index_task_title IF NOT EXISTS  FOR (n:Task) ON (n.title);
 
-// Wave.number — lookup by wave number
-CREATE INDEX index_wave_number IF NOT EXISTS  FOR (n:Wave) ON (n.number);
+// Wave.number — the merge key nacl-tl-plan Step 2.4 writes by (Wave.id is derived
+// from it as 'WAVE-<number>'). Uniqueness makes the single-wave-per-number
+// guarantee structural; the constraint also backs number lookups with an index.
+CREATE CONSTRAINT constraint_wave_number IF NOT EXISTS  FOR (n:Wave) REQUIRE n.number IS UNIQUE;
 
 // APIEndpoint.path — lookup by path
 CREATE INDEX index_apiendpoint_path IF NOT EXISTS  FOR (n:APIEndpoint) ON (n.path);

@@ -520,21 +520,68 @@ Create TECH tasks for Wave 0. Common TECH tasks:
 
 Adjust list based on what the project actually needs (infer from graph content).
 
+#### Maintenance TECH tasks (post-hoc, no UC / no FR)
+
+Maintenance work on an existing project — a graph restoration, a tooling
+migration, an infra repair — has no `UseCase` or `FeatureRequest` anchor and
+does not belong in Wave 0, so none of the scope parameters above can express
+it. Registering such a task **by hand is sanctioned**, provided every
+hand-authored node carries provenance stamps that distinguish it from
+plan-generated tasks:
+
+```cypher
+MERGE (t:Task {id: $taskId})           // TECH-<KEBAB-SLUG>, e.g. TECH-GRAPH-NORMALIZE
+SET t.title = $title,
+    t.type = 'tech',
+    t.status = 'pending',
+    t.synthetic = true,                 // MANDATORY: not produced by a plan run
+    t.authored_by = 'hand-written',     // MANDATORY: names the writer
+    t.created = coalesce(t.created, datetime()),
+    t.updated = datetime()
+WITH t
+MATCH (w:Wave {number: $waveNumber})    // an existing wave; never Wave 0
+MERGE (t)-[:IN_WAVE]->(w)
+```
+
+A hand-authored task without both stamps is a schema violation, not a
+convention choice: downstream gates (`nacl-tl-ship` Step 1.0) rely on the
+stamps to tell deliberate maintenance registration apart from a task that
+merely bypassed planning.
+
 ### Step 2.4: Create Wave and Task nodes in Neo4j
 
 ```cypher
-// Create Wave node
-MERGE (w:Wave {id: $waveId})
-SET w.number = $waveNumber,
+// Create Wave node.
+// MERGE by $waveNumber -- the stable, typed key that the Task block below and
+// graph-infra/queries/tl-queries.cypher both look waves up by. Wave.id is DERIVED
+// here and is never a caller input: Neo4j MERGE is case-sensitive, so an id passed
+// in a different case ('wave-7' vs 'WAVE-7') silently creates a SECOND Wave with
+// the same number. Canonical format: WAVE-<number>, uppercase.
+// w.status uses coalesce so re-planning never resets a wave already in progress.
+MERGE (w:Wave {number: $waveNumber})
+SET w.id = 'WAVE-' + toString($waveNumber),
     w.name = $waveName,
-    w.status = 'pending'
+    w.status = coalesce(w.status, 'pending')
 ```
+
+> Run once per project (idempotent) so the number-key guarantee is structural,
+> not conventional:
+>
+> ```cypher
+> CREATE CONSTRAINT wave_number_unique IF NOT EXISTS
+> FOR (w:Wave) REQUIRE w.number IS UNIQUE
+> ```
 
 ```cypher
 // Create Task node and link to Wave and UseCase.
 // MERGE by stable id ($taskId = "UC###-BE"/"UC###-FE") makes re-planning idempotent:
 // re-running updates the same node in place, never duplicates it.
 // $specVersion = the source UseCase.spec_version this task's files were generated from.
+// $type is one of 'be' | 'fe' | 'tech' | 'bug' | 'feature' — the vocabulary is
+// owned by docs/graph-schema.md (Task table). UC task pairs get 'be'/'fe',
+// TECH tasks 'tech'; 'bug' and 'feature' exist for fix tasks and standalone
+// feature tasks. /nacl:tl-next --be/--fe/--tech filters on exactly these values,
+// so any other spelling makes the task invisible to recommendation.
 // Preservation policy (stale+done, Step 1.5b): a task whose code already shipped
 // (status 'done' or 'verified-pending') keeps its status and phase_* progress —
 // and, untouched below hence preserved, its commit / verification_evidence.

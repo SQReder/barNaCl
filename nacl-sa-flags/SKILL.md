@@ -73,7 +73,17 @@ This skill writes **only** validator-relevant metadata. It does not create new n
 These are **safe defaults** — always biased toward "no exemption" so the validator surfaces real issues. The user is expected to refine selectively afterwards via the per-node setters.
 
 ### `:UseCase.has_ui`
-Derived from edges: `true` if `(uc)-[:USES_FORM]->(:Form)` exists, otherwise `false`. Fully deterministic — backend-only UCs (no form) get `has_ui=false`, UCs with forms get `has_ui=true`.
+Derived from edges **in one direction only**: `true` if `(uc)-[:USES_FORM]->(:Form)` exists; otherwise the property is **left NULL — never written `false`**.
+
+`has_ui = false` is an exemption (it excludes the UC from the nav-actions
+reachability check), and deriving it from the *absence* of a Form is circular
+in exactly the direction that matters: a UC the SA layer has not yet detailed
+has no Form, `false` would exempt it from the very gate that exists to notice
+the missing Form, and the machine guess would be indistinguishable in the graph
+from an architect's deliberate "backend-only" decision. Leaving NULL keeps the
+UC in the gate's evaluated population (`coalesce(uc.has_ui, true)` reads NULL
+as `true`) and the audit reports it as undetermined. Only an explicit
+`set-has-ui --uc <id> false` — a human decision — may write `false`.
 
 ### `:SystemRole.system_only`
 Default `false`. The user must explicitly set `true` for infrastructure-only roles (e.g., `System`, `Worker`, `Cron`). The skill cannot infer this from the graph.
@@ -156,10 +166,15 @@ Each block sets only NULL values (idempotent).
 
 ```cypher
 // mcp__neo4j__write-cypher
-// (1) UseCase.has_ui — derive from USES_FORM
+// (1) UseCase.has_ui — derive from USES_FORM, one direction only.
+// Sets true when a Form exists; NEVER writes false: has_ui=false is an
+// exemption from the nav-actions reachability gate, and a UC with no Form
+// yet is exactly the UC that gate must keep evaluating (NULL reads as true
+// via coalesce). 'false' is reserved for an explicit human set-has-ui call.
 MATCH (uc:UseCase)
 WHERE uc.has_ui IS NULL
-SET uc.has_ui = exists((uc)-[:USES_FORM]->(:Form));
+  AND exists((uc)-[:USES_FORM]->(:Form))
+SET uc.has_ui = true;
 ```
 
 ```cypher

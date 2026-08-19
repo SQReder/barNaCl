@@ -249,7 +249,7 @@ Parameters:
 - `$priority` --- `"MVP"` | `"Post-MVP"` | `"Nice-to-have"`
 - `$userStory` --- e.g. `"As a [role], I want [action] so that [value]"`. Generate from UC name and actor.
 - `$acceptanceCriteria` --- list of acceptance criteria strings, e.g. `["Given X, When Y, Then Z", ...]`. Derive from BA step context.
-- `$hasUi` --- boolean. `true` if this UC will have at least one user-facing form (the default for interactive UCs); `false` for backend-only UCs (cron jobs, webhook handlers, background workers, system-to-system flows). The validator's L5.1 check uses this flag to skip UCs that legitimately have no `USES_FORM` edge. If you forget to set it during creation, `nacl-sa-flags backfill-all` will derive it from the presence of `USES_FORM` after the fact, but setting it explicitly here is preferred — it carries the original design intent rather than reading state back.
+- `$hasUi` --- boolean. `true` if this UC will have at least one user-facing form (the default for interactive UCs); `false` for backend-only UCs (cron jobs, webhook handlers, background workers, system-to-system flows). The validator's L5.1 check uses this flag to skip UCs that legitimately have no `USES_FORM` edge. Set it explicitly here: `false` is an architect's decision that exempts the UC from the nav-actions reachability gate, and only a human may make it. `nacl-sa-flags backfill-all` will later set `true` where a `USES_FORM` edge exists, but it deliberately never writes `false` — a UC with no Form yet is exactly the UC the gate must keep evaluating, so an unset flag stays NULL (read as `true` by the gate) rather than silently self-exempting.
 
 #### 4.2 Create AUTOMATES_AS edge (WorkflowStep to UseCase)
 

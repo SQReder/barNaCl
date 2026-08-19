@@ -582,8 +582,10 @@ they consume):
   refuses APPROVED when any affected UC appears in the result.
 
 **Exemption flags** (recognised by sa-validate; not implemented here):
-- `UseCase.actor = 'SYSTEM'` — machine-triggered; excluded by the
-  WHERE clause in `ui_reachability_blockers`.
+- System actor — machine-triggered; excluded by the WHERE clause in
+  `ui_reachability_blockers`, which tests the related `SystemRole.name`
+  against `'SystemBot'` (canonical, written by `nacl-sa-uc`) or legacy
+  `'SYSTEM'` — not a `UseCase.actor` property.
 - `UseCase.has_ui = false` — UC has no Form; not subject to the rule.
 - `UseCase.entrypoint_type IN ['deep-link-only', 'embed-only']` —
   intentional URL-only or embed-only UCs (invitation links, e-mail
@@ -773,18 +775,23 @@ to open the Form. One `HAS_INBOUND_ACTION` edge per affordance site.
 
 ```cypher
 // create_has_inbound_action
+// The `uc` discriminator in the MERGE key is what keeps a shared Form
+// honest: when two UCs use one Form, an affordance recorded for one UC
+// must not satisfy the reachability check for the other. One edge per
+// (component, form, use case) affordance site.
 MATCH (c:Component {id: $sourceComponentId})
 MATCH (f:Form {id: $formId})
-MERGE (c)-[r:HAS_INBOUND_ACTION]->(f)
+MERGE (c)-[r:HAS_INBOUND_ACTION {uc: $ucId}]->(f)
 SET r.affordance = $affordance,    // e.g. "primary CTA", "menu item", "row-level link"
     r.label      = $label,          // visible label, e.g. "New upload"
     r.updated    = datetime()
-RETURN c.id AS source_component_id, f.id AS form_id, r.label AS label
+RETURN c.id AS source_component_id, f.id AS form_id, r.uc AS uc_id, r.label AS label
 ```
 
 Parameters:
 - `$sourceComponentId` --- Component that exposes the affordance (e.g. `"CMP-CatalogPage"`).
 - `$formId` --- Form opened by the affordance (e.g. `"FORM-Upload"`).
+- `$ucId` --- UseCase this affordance triggers (e.g. `"UC-023"`). REQUIRED: an edge without it cannot answer for a shared Form and reports as `undetermined-shared-form`.
 - `$affordance` --- short kind label (`"primary CTA"`, `"menu item"`, `"row-link"`, `"empty-state CTA"`, etc.).
 - `$label` --- exact visible text the user sees on the affordance.
 
@@ -1290,7 +1297,7 @@ If `verify` finds data fields but no DomainAttributes exist at all:
 | Edge | From | To | Properties |
 |------|------|----|------------|
 | USED_IN | Component | Form | --- |
-| HAS_INBOUND_ACTION | Component | Form | `affordance`, `label`, `updated` — created during `navigation` Phase 3.3; required for actor-triggered UCs (W7). |
+| HAS_INBOUND_ACTION | Component | Form | `uc` (merge key — the UseCase the affordance triggers; keeps shared Forms honest), `affordance`, `label`, `updated` — created during `navigation` Phase 3.3; required for actor-triggered UCs (W7). |
 | MAPS_TO | FormField | DomainAttribute | --- (fix only, normally created by nacl-sa-uc) |
 | HAS_SCREEN | UseCase | Screen | --- (state-machine command) |
 | RENDERS | Screen | Form | --- |
@@ -1348,7 +1355,9 @@ RETURN f.id AS form_id, f.name AS form_name
 // Full template: nacl-sa-ui/references/reachability.cypher § 4 (ui_reachability_blockers)
 // Returns one row per (UC, Form) blocker with reason ∈ {'no-form', 'no-inbound-action', 'unreachable-component'}.
 MATCH (uc:UseCase)-[:ACTOR]->(role:SystemRole)
-WHERE coalesce(role.name, '') <> 'SYSTEM'
+// System-actor exemption tests the SystemRole *name* the writer (nacl-sa-uc)
+// actually emits: 'SystemBot' (canonical) or legacy 'SYSTEM'.
+WHERE NOT coalesce(role.name, '') IN ['SystemBot', 'SYSTEM']
 OPTIONAL MATCH (uc)-[:USES_FORM]->(f:Form)
 OPTIONAL MATCH (c:Component)-[:HAS_INBOUND_ACTION]->(f)
 WITH uc, role, f, collect(DISTINCT c) AS inbound_components

@@ -225,7 +225,7 @@ are the canonical episodes these gates exist to prevent.
 |---|---|---|---|
 | 1 | Upstream `tl-sync` verdict is `UNVERIFIED` (per W2) — wire-evidence missing for any UC with `actor != SYSTEM` | `RELEASE HALTED — UNVERIFIED (upstream-sync-unverified)` | `upstream-sync-unverified` |
 | 2 | `tl-qa` aggregate is `UNVERIFIED` (per W3) — a mandatory stage (typically `LIVE_PROVIDER_SMOKE`) is `NOT_RUN`, OR aggregate weakest-stage rule yielded `UNVERIFIED`. **`PROD_GOLDEN_PATH` is excluded from this gate** — it cannot run before the deploy and is proven by gate #5 instead. **Type-aware** — see below: a fix-only release proves verification through the fix pipeline's own artifacts, not through a QA aggregate it never produces. | `RELEASE HALTED — UNVERIFIED (upstream-qa-unverified)` | `upstream-qa-unverified` |
-| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** The Step 0 live capture (node count, label histogram, rel-type histogram) held in `release-status.json` as `graph.baseline` is compared to the current live state via direct Cypher query at Step 7. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
+| 3 | **Graph staleness detected** — snapshot vs live mismatch on the project's Neo4j instance. **Baseline MUST come from a live capture; never from a stale `.cypher` export.** The Step 0 live capture (node count, label histogram, rel-type histogram) held in `release-status.json` as `graph.baseline` is compared to the current live state via direct Cypher query at Step 7. Any node-count delta > 0 OR any label histogram delta OR any rel-type histogram delta = STALE. **Mode-aware (shared graphs):** when `config.yaml` declares `graph.mode: remote` (one shared graph, several developers — see `nacl-tl-next`), an exact-equality snapshot diff cannot coexist with concurrent writers: another developer's task claim or status update during the release produces a non-zero delta that says nothing about *this* release's staleness. In `remote` mode this condition downgrades to a WARNING — record the delta (counts and label/rel-type histograms, baseline vs live) in the release report and in `release-status.json` as `graph.baseline_delta`, but do not halt on it; content-based staleness protection remains fully enforced by conditions #4 and #7 (`/nacl-sa-validate full`, L8), which detect stale *content* rather than concurrent *writes*. In local (default) mode the exact full-graph diff stays as stated and halts. | `RELEASE HALTED — UNVERIFIED (graph-stale)` | `graph-stale` |
 | 4 | `/nacl-sa-validate full` reports overall verification status `FAILED` — that skill's closed-vocabulary token for "any requested level has unresolved `CRITICAL` findings". Read that field; the report emits no other status line for this gate to match. | `RELEASE HALTED — UNVERIFIED (sa-validate-critical)` | `sa-validate-critical` |
 | 5 | **Missing PROD_GOLDEN_PATH evidence.** A bare HTTP 200 from `/health` is `HEALTH_ONLY` evidence and is **never product-readiness evidence**. The release requires a recorded golden-path walk **against the version being released**, for every UC where the W3 matrix marks `PROD_GOLDEN_PATH` mandatory. **Source of truth:** `production.golden_path` in *this run's* `.tl/release-status.json`, bound to the deployed build via `production.deployed_sha` (which Step 6 asserts equals the commit being tagged) — never the `tl-qa` aggregate, which is written per task before the merge and therefore cannot attest any release version (see "Why the QA aggregate cannot satisfy this gate" below). **Evaluated where the evidence can exist:** Step 3c in `deploys_from: merge` topology (after main deployed), Step 6.5 in `deploys_from: tag` (after the tag deployed). | `RELEASE HALTED — UNVERIFIED (missing-prod-golden-path)` | `missing-prod-golden-path` |
 | 6 | **PR / CI skipped without `project_kind: prototype` AND a signed exception.** Direct-strategy releases (no PR, no CI) are permitted only when `config.yaml` declares `project_kind: prototype` AND `.tl/exceptions/` contains a valid (unexpired, well-formed) exception with `affected_gates` including the literal `skipped-pr` and / or `skipped-ci` matching what is actually skipped. | `RELEASE HALTED — UNVERIFIED (skipped-pr-without-prototype-exception)` or `(skipped-ci-without-prototype-exception)` | `skipped-pr-without-prototype-exception` or `skipped-ci-without-prototype-exception` |
@@ -1086,7 +1086,10 @@ already done.
 **Pre-push assertion 2 — the graph is not stale.** Run the same live
 node-count / label-histogram / rel-type-histogram capture that Step 7's
 pre-flight runs, and diff it against `graph.baseline`. Any delta is
-`RELEASE HALTED — UNVERIFIED (graph-stale)` here, before the push. Step 7 still
+`RELEASE HALTED — UNVERIFIED (graph-stale)` here, before the push — except in
+`graph.mode: remote`, where the delta downgrades to a recorded WARNING per
+condition #3's mode-aware rule (concurrent writers make an exact diff
+meaningless; L8 content checks carry the staleness protection). Step 7 still
 runs its own check — it must, because it is the step that writes to the graph —
 but a release that is going to refuse for staleness should refuse while the tag
 is still local. Without this, condition #3 could only ever fire after the
@@ -1291,7 +1294,9 @@ Compare against the `graph.baseline` field this run wrote to
 
 is a STALE_GRAPH refusal. Workflow detail: `graph-stale`. The
 baseline-from-stale-export episode (Project-Alpha) is the canonical
-prevention case.
+prevention case. In `graph.mode: remote` the delta downgrades to a
+recorded WARNING (`graph.baseline_delta` in `release-status.json`)
+instead of a refusal — see condition #3's mode-aware rule.
 
 On success, update `release-status.json`:
 ```json

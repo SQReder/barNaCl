@@ -183,7 +183,9 @@ ORDER BY m.uc_range_start
 ```cypher
 // mcp__neo4j__read-cypher
 MATCH (sr:SystemRole)
-OPTIONAL MATCH (sr)-[:HAS_PERMISSION]->(p:Permission)
+// HAS_PERMISSION points at DomainEntity (schema: sa-schema.cypher, graph-schema.md);
+// there is no :Permission label — matching one silently returns 0 permissions.
+OPTIONAL MATCH (sr)-[:HAS_PERMISSION]->(p:DomainEntity)
 RETURN sr.id AS id, sr.name AS name,
        count(p) AS permission_count
 ```
@@ -384,8 +386,8 @@ For new enums:
 #### 3c. Roles (if new permissions flagged)
 
 Invoke `/nacl-sa-roles` via Skill tool or manually:
-- Create SystemRole / Permission nodes
-- Create HAS_PERMISSION edges
+- Create SystemRole nodes
+- Create HAS_PERMISSION edges (SystemRole → DomainEntity, `crud` property)
 - Update ACTOR edges on affected UCs
 
 #### 3d. UC Registration + Detail (if new UCs flagged)
