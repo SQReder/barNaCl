@@ -8,7 +8,7 @@ before acting on it.
 **Scope.** This is the manual procedure for cutting a release of the NaCl
 framework repo (ITSalt/NaCl) — CHANGELOG + release bundle + plugin rebuild +
 tag + `gh release`. It is NOT `/nacl-tl-release`: that skill releases projects
-*built with* NaCl; the framework itself has no YouGile board, no staging, no
+*built with* NaCl; the framework itself has no GitHub Projects board, no staging, no
 version file besides the CHANGELOG. The procedure is a single "release-docs
 commit" on `main`, then a tag on that commit, then a GitHub release from the
 committed notes file.

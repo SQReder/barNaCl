@@ -86,15 +86,29 @@ truth.
 | L2 | Docs exist but describe outdated or incorrect behavior. | Update docs before code. |
 | L3 | No docs exist for the affected area. | Create the smallest missing contract before code. |
 
-Missing `scripts.test` is not L0. It is a verification outcome
-`Fix outcome: NO_INFRA`.
+Missing `scripts.test` is not L0. It routes to Path C when the item has a
+documented verification command (infrastructure), otherwise it is a
+verification outcome `Fix outcome: NO_INFRA`.
 
 **Decision + change provenance (L2 / L3-spec-gap only).** A behavior-shape fix
 must record *why*, graph-natively, as part of the spec-update commit: write a
 `:Decision` (`DEC-NNN`, `created_by:'nacl-tl-fix'`, non-empty `rationale` from the
 root cause + corrected behavior) linked to the affected UCs via `JUSTIFIES`; bump
-`spec_version` on those UCs and stamp `review_status='stale'` on their `GENERATES`
-Tasks so `nacl-tl-plan` re-plans them. `Decision` is in the spec-update label
+`spec_version` on those UCs and stamp their `GENERATES` Tasks **by status**:
+active tasks get `review_status='stale'` so `nacl-tl-plan` re-plans them;
+already-shipped tasks (`done` / `verified-pending`) get `review_status='spec_drift'`
+instead. A fix changes spec AND code together and proves it GREEN, so its shipped
+tasks are not re-planning units — and re-planning cannot close them anyway, which
+is how a one-file fix ends up flagging a dozen done tasks that then accrue until
+the closure gate is skipped. The clear happens later, in Phase B (Step 7), and
+only after verification is GREEN: a fix that itself re-synced a task's files to
+the current spec clears that task's stale flag AND sets
+`planned_from_version = spec_version` in the same write (pfv-advance contract);
+a fix that defers regen to planning leaves both alone — clearing the flag
+without advancing pfv leaves a permanent false-positive version drift, and
+NOT clearing a self-synced task leaves a dangling stale stamp that trips a
+later Phase-4.5 gate.
+`Decision` is in the spec-update label
 list, so this satisfies the spec-first gate; `nacl-sa-validate` L9 enforces it.
 L0/L1 fixes record no Decision (no new "why").
 
@@ -464,10 +478,21 @@ Then follow this order:
 2. Discover the owning workspace by walking up from affected files to the
    nearest `package.json`. Read `scripts.test`. Do not invent fallback runners.
 3. Capture baseline by running exactly that test command. Record collected
-   tests, failing tests, and whether the runner started cleanly. Missing
-   `scripts.test` flags `Fix outcome: NO_INFRA`; runner startup/collection
+   tests, failing tests, and whether the runner started cleanly. If
+   `scripts.test` is missing but the fix targets an infrastructure TECH item
+   with a documented verification command (task Verification section, or the
+   "Verification command" section of an existing committed
+   `.tl/tasks/<TASK_ID>/verification.md`), run that verification command
+   instead and record its output as the pre-fix baseline (Path C). Missing
+   `scripts.test` with no verification command flags
+   `Fix outcome: NO_INFRA`; runner startup/collection
    failure flags `Fix outcome: RUNNER_BROKEN`.
 4. Pick path:
+   - Path C if the affected workspace has no `scripts.test` and the item
+     carries a documented verification command (infrastructure,
+     verification-based; no regression test is written — RED-first is not
+     achievable for configuration defects; the evidence is the baseline and
+     post-fix output in the committed verification record).
    - Path B if an existing test imports or covers the target module.
    - Path A if no useful existing test covers the target.
 5. Path A only: run the `nacl-tl-regression-test` procedure before production
@@ -496,7 +521,9 @@ Determine the workflow-specific fix outcome from the captured evidence:
 |---|---|---|
 | Step 6 entry gate refused: spec-first-prerequisite-missing (no signed exception). | `SPEC_FIRST_MISSING` | `BLOCKED` |
 | Step 6 entry gate refused: graph-delta-unobservable (no signed exception). | `GRAPH_DELTA_UNOBSERVABLE` | `BLOCKED` |
-| `scripts.test` missing. | `NO_INFRA` | `BLOCKED` |
+| Path C: verification command re-ran cleanly after the fix, all expected resources present, verification record updated ("Fix re-verification" section) and committed. Report `Regression test: verification: <record path>`. | `PASS` | `VERIFIED` |
+| Path C: verification command crashed or produced empty output after the fix. | `RUNNER_BROKEN` | `BLOCKED` |
+| `scripts.test` missing and no verification command exists. | `NO_INFRA` | `BLOCKED` |
 | Runner failed before tests or zero-test sanity check confirms misconfiguration. | `RUNNER_BROKEN` | `BLOCKED` |
 | New failures appeared compared with baseline. | `REGRESSION` | `FAILED` |
 | Path A regression test did not turn RED to GREEN. | `REGRESSION` | `FAILED` |
@@ -510,6 +537,25 @@ Validation must also include:
 - L2/L3 mini SA validation: docs now describe implemented behavior.
 - Impact check: adjacent UCs, shared endpoints, shared types, shared state,
   shared components, and consumers.
+- Clear staleness & advance provenance (L2/L3 self-sync, ONLY when the fix
+  outcome is `PASS`): for each task this fix stamped `stale` whose files this
+  fix's own change brought current, `SET t.planned_from_version =
+  coalesce(uc.spec_version, 0)` and REMOVE the stale flags (on the Task, and on
+  the source UC once no `stale` or `spec_drift` task remains) in one write — the
+  mirror of the `nacl-tl-plan` Step 2.4 clear. This closes the dangling-stale
+  gap. Tasks the fix did not fully re-sync stay `stale` for
+  `/nacl-tl-plan --feature <FR>`; if the graph is unreachable, defer with a
+  printed note.
+- Review verdict for every task stamped `spec_drift` (shipped code whose spec
+  moved under it). Re-planning cannot close these, so state one verdict each:
+  `resynced` (this fix made it current) → treat as self-sync above;
+  `still-correct` (shipped code already satisfies the new spec) → advance
+  `planned_from_version` and REMOVE the flags in one write, additionally setting
+  `reviewed_by = <DEC-NNN>` and `reviewed_at = datetime()` so the close is
+  auditable; `needs-rework` → re-stamp `stale` as a genuine planning unit. Never
+  touch `status`, `commit`, or `verification_evidence` — a verdict is not a
+  re-opening. A `spec_drift` task left without a verdict is a fix-plan gap:
+  report it, do not let it accrue silently.
 - Changelog update in `.tl/changelog.md` when editing is available:
 
   ```markdown

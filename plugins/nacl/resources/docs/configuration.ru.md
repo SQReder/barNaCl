@@ -46,13 +46,18 @@ graph:
   container_prefix: "my-project"
   boards_dir: "graph-infra/boards"
 
-yougile:
-  api_base: "https://yougile.com/api-v2"
-  project_id: "project-id"
-  board_id: "board-id"
-  columns:
-    dev_done: "dev-done-column"
-    done: "done-column"
+github:
+  owner: "your-org-or-user"
+  repo: "your-org-or-user/your-repo"
+  project_number: 3
+  project_id: "PVT_project-node-id"
+  status_field_id: "PVTSSF_status-field-id"
+  status:
+    dev_done: "dev-done-option-id"
+    done: "done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -93,6 +98,10 @@ Legacy-проекты могут иметь `modules.[name].git_strategy` и `gi
 
 Ключ модуля произвольный. Поля: `[name].path` (обязательно), `test_cmd` (`npm test`), `build_cmd` (`npm run build`), legacy-переопределения `git_strategy` и `git_base_branch`.
 
+### `repo_checks` (опционально — команды repo-wide гейта ревью)
+
+Repo-wide команды `lint` / `typecheck` / `test`, которые `nacl-tl-review` гоняет на wave-tip коммите. Каждый ключ опционален и используется дословно; отсутствующие ключи резолвятся автодетектом пакет-менеджера (`packageManager`, иначе lockfile). Не путать с `modules.[name].test_cmd` (внутренний цикл dev/fix). Цепочка выбирает *какие* команды бегут, но не *бегут ли*: отсутствующий скрипт всё так же валит стадию, красные проверки всё так же отказывают в VERIFIED. Полная семантика: `nacl-tl-core/references/config-schema.md` § `repo_checks`.
+
 ### `credentials` (опционально)
 
 Для QA и диагностики: `db.host`, `db.port`, `db.user`, `db.database`, а также `[role].email`, `phone`, `password`, `role`. Пароль БД поступает из `DB_PASSWORD`, а не из коммита.
@@ -124,9 +133,12 @@ endpoint-поля коммитятся и автоматически выбир�
 Remote-доступ идёт через личный отзываемый mTLS-сертификат и sidecar tunnel. Секреты не коммитятся:
 `graph.remote.secret_source` обязателен и содержит только точную ссылку `env:NEO4J_PASSWORD` или
 `server-route:<id>`. Первый вариант читает `NEO4J_PASSWORD` только из окружения текущего runtime,
-второй передаётся внешнему провайдеру из `NACL_SERVER_ROUTE_SECRET_PROVIDER`. `.mcp.json` хранит
-непрозрачную ссылку и метаданные launcher/маршрута, но никогда не сырой или общий пароль. Если env
-или провайдер недоступен, инициализация и подключение завершаются fail closed без demo/default fallback.
+второй передаётся внешнему провайдеру из `NACL_SERVER_ROUTE_SECRET_PROVIDER`. В Codex Skills-only
+пути проектный `.codex/config.toml` хранит только команду launcher и несекретные MCP-метаданные;
+launcher разрешает точный источник секрета в runtime. Корневой `.mcp.json` хранит лишь непрозрачную
+ссылку в Claude или явно документированных full-plugin compatibility-сценариях; это не файл
+подхвата проекта в Codex. Если env или провайдер недоступен, инициализация и подключение завершаются
+fail closed без demo/default fallback.
 
 Текущая граница авторизации — сервер: если разработчик имеет к нему доступ, он считается имеющим
 доступ ко всем базам проектов на нём. `project_scope` выбирает маршрут проекта и фиксирует provenance;
@@ -136,9 +148,13 @@ Remote-доступ идёт через личный отзываемый mTLS-�
 [развёртывания на VPS](runbooks/provision-shared-graph-vps.ru.md) и
 [подключения к удалённому графу](runbooks/connect-to-existing-remote-project.ru.md).
 
-### `yougile` (опционально)
+### `github` (опционально)
 
-Поля: `api_base`, `project_id`, `board_id`, `columns.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done`; stickers `task_type`, `module`, `source`; флаги `auto_create_bugs.critical`, `major`, `minor`. API-токен поступает из `YOUGILE_API_KEY`, а не из config.
+Интеграция с GitHub Issues + Projects v2 для трекинга задач. Если секция опущена, скиллы ship/deploy пропускают перенос статусов и просто репортят локально.
+
+Отдельного ключа API-токена в config.yaml нет — аутентификация через `gh` CLI. Требуется scope `project`: `gh auth refresh -s project`.
+
+Поля: `owner`, `repo`, `project_number`, `project_id` (`PVT_...`, разово резолвится `nacl-init`; по этому полю `nacl-init` определяет, настроен ли трекер), `status_field_id` (`PVTSSF_...`); `status.user_requests`, `backlog`, `in_work`, `dev_done`, `ready_to_test`, `testing`, `to_release`, `reopened`, `done` (id опций поля Status); `status_names.*` — те же девять ключей, но с отображаемым именем опции (например, `"Done"`) вместо id; `nacl-init` собирает id и имя за один проход `gh project field-list`, поэтому verb'ы никогда не дёргают `field-list` в рантайме; `labels.task_type`, `module`, `source` (имена лейблов, не id); флаги `auto_create_bugs.critical`, `major`, `minor`.
 
 ### `deploy` (опционально)
 
@@ -168,6 +184,7 @@ Remote-доступ идёт через личный отзываемый mTLS-�
 | Base branch | `git.main_branch` > module legacy > `main` |
 | Branch prefix | `git.branch_prefix` > `feature/` |
 | Test/build | module command > `npm test` / `npm run build` |
+| Repo-wide проверки (гейт ревью) | `repo_checks.<stage>` > автодетект пакет-менеджера (`packageManager` / lockfile) > `unrunnable` |
 | Module path | module `path` > автоопределение |
 | Deploy | `deploy.staging.method` > legacy `deploy.method` > `github-actions` |
 | Health | environment endpoint > `/api/health` |
@@ -177,15 +194,34 @@ Remote-доступ идёт через личный отзываемый mTLS-�
 
 `config.yaml` — единственный source of truth для base branch. Не зашивайте имя ветки в Git/команды и не дублируйте config в convenience-таблицах. CI отклоняет literal branch names в shell-блоках; редкое намеренное исключение помечается `# branch-literal-ok`.
 
-## Codex-плагин и публичный сервис
+## Codex Skills-only и проектный MCP
 
-### Локальный installed candidate
+### Публичный Skills-only путь
 
-Полный Codex-плагин читает тот же `config.yaml`; второй схемы проекта нет. Проверенный локальный candidate разрешает проект, затем вызывает именованные gateway-операции и разрешает credentials в runtime. Local stdio — transport для installed candidate и разработки. Обычный пользователь ставит полный плагин из UI; skills-only-схема — только совместимость.
+Официальный продукт Codex — одна UI-установка Skills-only. Он читает тот же
+проектный `config.yaml`; второй схемы проекта NaCl нет. `nacl-init` сначала
+показывает точный план, а после подтверждения создаёт или подключает Neo4j
+Community проекта, устанавливает запиненный `neo4j-mcp` и объединяет одну
+безопасную запись `mcp_servers` в проектном `.codex/config.toml`. Другие MCP
+entries сохраняются, а текущая задача останавливается после записи. Для MCP
+handshake, схемы, чтения, подтверждённой записи и read-back нужна новая задача
+в том же проекте.
 
-### Production-граница
+### Граница совместимости и авторизации
 
-Действующих public-only Codex-полей пока нет. Streamable HTTP endpoint, OAuth deployment, домен, релиз и marketplace submission имеют статус `NOT_RUN`, поэтому этот справочник не выдумывает для них config. Production gateway должен аутентифицировать OAuth principal, сопоставить его с разрешённым Neo4j-сервером, разрешить same-server project selection и отклонить cross-server routing. Секреты остаются в runtime secret stores или env, а не в пакете или коммите.
+Git/full-plugin пакет и корневой `.mcp.json` остаются каналами разработки,
+Claude и явно документированной совместимости; после официальной Skills-only
+установки они не нужны. Граница авторизации — Neo4j-сервер: доступ к нему
+означает доступ ко всем базам проектов на нём, а другой сервер требует
+отдельного grant. `graph.project_scope` — маршрутизация/provenance, а не
+авторизация.
+
+При локальном bootstrap сгенерированный пароль хранится только в gitignored
+файле проекта `graph-infra/.env` с доступом владельца. Проектный launcher
+проверяет этот файл и передаёт пароль дочернему процессу через его окружение.
+`.codex/config.toml`, логи, аргументы инструментов, загруженный bundle и
+коммиченная конфигурация не содержат сырой секрет. Официальный путь не требует
+публичного MCP endpoint, hosted gateway или managed graph service.
 
 ## Минимальные конфиги
 

@@ -12,7 +12,9 @@ description: |
 Read `../nacl-tl-core/SKILL.md` and `../nacl-tl-core/references/tl-codex-contract.md` before executing this workflow.
 
 Coordinate graph-aware TL execution without assuming a separate isolated runner.
-TL artifacts and reports remain English.
+TL artifacts and reports remain English. Any tracker status update this
+workflow triggers is, for NaCl projects, a GitHub Issues + Projects v2 update;
+see `../nacl-tl-core/references/tracker-protocol.md`.
 
 Read `../references/orchestration-model.md`,
 `../references/migration-rules.md`, `../references/verification-vocabulary.md`,
@@ -74,8 +76,11 @@ Downstream consumers:
 - When writing a terminal `Task.status` to the graph, also write
   `Task.verification_evidence` per `../references/verification-evidence.md`.
   Compose evidence from the downstream report's regression-test path
-  (`test-GREEN:<path>`), or use `test-UNVERIFIED` / `no-test` per the
-  taxonomy. A terminal `done` write without parseable evidence is a writer
+  (`test-GREEN:<path>`), or from a `Regression test: verification: <path>`
+  line on an infrastructure item (`verify-GREEN:<path>` — the committed
+  `.tl/tasks/<TASK_ID>/verification.md` record), or use `test-UNVERIFIED`
+  per the taxonomy (`no-test` is legacy — no current producer). A terminal
+  `done` write without parseable evidence is a writer
   contract violation; report `Status: BLOCKED` rather than write empty.
 - A review or verification phase cannot be marked `VERIFIED` unless its check
   actually ran and the result was inspected.

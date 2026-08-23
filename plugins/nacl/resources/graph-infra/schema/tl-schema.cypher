@@ -40,8 +40,13 @@ CREATE INDEX index_task_wave IF NOT EXISTS  FOR (n:Task) ON (n.wave);
 // Task.title — lookup by name
 CREATE INDEX index_task_title IF NOT EXISTS  FOR (n:Task) ON (n.title);
 
-// Wave.number — lookup by wave number
-CREATE INDEX index_wave_number IF NOT EXISTS  FOR (n:Wave) ON (n.number);
+// Wave.number — the merge key nacl-tl-plan Step 2.4 writes by (Wave.id is derived
+// from it as 'WAVE-<number>'). Uniqueness makes the single-wave-per-number
+// guarantee structural; the constraint also backs number lookups with an index.
+// Databases that ran the pre-constraint schema carry a plain index on the same
+// label/property, and Neo4j refuses the constraint while it exists — drop first.
+DROP INDEX index_wave_number IF EXISTS;
+CREATE CONSTRAINT constraint_wave_number IF NOT EXISTS  FOR (n:Wave) REQUIRE n.number IS UNIQUE;
 
 // APIEndpoint.path — lookup by path
 CREATE INDEX index_apiendpoint_path IF NOT EXISTS  FOR (n:APIEndpoint) ON (n.path);
@@ -84,14 +89,21 @@ CREATE INDEX index_risk_urgency IF NOT EXISTS  FOR (n:Risk) ON (n.urgency);
 //                                  // generated from. nacl-tl-plan compares
 //                                  // coalesce(uc.spec_version,0) > coalesce(t.planned_from_version,-1)
 //                                  // to detect tasks whose baked-in snapshot is stale.
-//   review_status: String,        // 'current' | 'stale' (default 'current'); see
-//                                  // sa-schema.cypher § Staleness properties. A Task is
-//                                  // stamped 'stale' when its source UC changed, and
-//                                  // cleared on successful re-plan. Read with
+//   review_status: String,        // 'current' | 'stale' | 'spec_drift' (default
+//                                  // 'current'); see sa-schema.cypher § Staleness
+//                                  // properties. When its source UC changes, a Task is
+//                                  // stamped BY STATUS: an active task gets 'stale'
+//                                  // (exit: re-plan), a shipped task — status 'done' or
+//                                  // 'verified-pending' — gets 'spec_drift' (exit: a
+//                                  // review verdict; re-planning cannot close code that
+//                                  // already shipped). Read with
 //                                  // coalesce(t.review_status,'current').
 //   stale_reason: String,         // human-readable cause
 //   stale_since: DateTime,        // when stamped
-//   stale_origin: String          // id of the node whose change caused it (UC/FR)
+//   stale_origin: String,         // id of the node whose change caused it (UC/FR)
+//   reviewed_by: String,          // DEC-NNN whose 'still-correct' verdict closed a
+//                                  // spec_drift (nacl-tl-fix Step 7.5b Arm B)
+//   reviewed_at: DateTime         // when that verdict was recorded
 // }
 //
 // (:Premortem)-[:ASSESSES]->(:Task|:UseCase)

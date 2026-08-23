@@ -125,7 +125,7 @@ fails if `plugin/` is stale.
 
 ## Code Style (CLI Tools)
 
-For changes to `docmost-sync/` or `yougile-setup/`:
+For changes to `docmost-sync/`:
 
 - TypeScript with ESM modules
 - Build must pass: `npm ci && npm run build`

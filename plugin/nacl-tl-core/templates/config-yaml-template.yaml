@@ -44,6 +44,18 @@ modules:
   #   git_strategy: "direct"
   #   git_base_branch: "main"
 
+# Repo-wide review-gate commands (nacl-tl-review Repo-wide Check Gate).
+# Distinct from modules.*.test_cmd (per-task inner loop): these run across
+# the whole repo on the wave-tip commit. Each key is optional — missing keys
+# fall back to package-manager autodetect (packageManager field / lockfile).
+# The chain picks WHICH commands run, never WHETHER they run: a missing
+# script still fails the stage, red checks still refuse VERIFIED.
+# See nacl-tl-core/references/config-schema.md § repo_checks.
+# repo_checks:
+#   lint: "<your repo-wide lint command>"
+#   typecheck: "<your repo-wide typecheck command>"
+#   test: "<your repo-wide test command>"
+
 # Git strategy (top-level default, modules can override with git_strategy per module)
 git:
   strategy: "feature-branch"   # "direct" or "feature-branch"
@@ -72,41 +84,55 @@ credentials:
   #   password: "user-password"
   #   role: "user"
 
-# Task management (YouGile)
-# See /nacl-init output for YouGile setup instructions
-yougile:
-  api_base: "https://yougile.com/api-v2"
-  project_id: ""
-  board_id: ""
-  columns:
-    user_requests: ""   # User/client creates cards here
-    backlog: ""         # Agent decomposes into tasks
-    in_work: ""         # Agent picks up for development
-    dev_done: ""        # Development complete
-    ready_to_test: ""   # Ready for verification
-    testing: ""         # Agent verifying
-    to_release: ""      # Verified, ready to deploy
-    reopened: ""        # Failed verification
-    done: ""            # Deployed to production
-  stickers:
+# Task management (GitHub Issues + Projects v2)
+# See /nacl-init output for GitHub Projects setup instructions.
+# Requires: gh >= 2.90 authenticated with the `project` scope
+#   (gh auth refresh -s project)
+github:
+  owner: ""              # login that owns the project (user or org)
+  repo: ""               # owner/name — the repo where issues live
+  project_number: 0      # Projects v2 number, from the project URL
+  project_id: ""         # PVT_... node id, resolved once by nacl-init
+  status_field_id: ""    # PVTSSF_... id of the single-select "Status" field
+  # Option ids of the Status field (short hex strings, e.g. "f75ad846", as
+  # reported by `gh project field-list`), one per workflow stage.
+  status:
+    user_requests: ""    # User/client creates issues here
+    backlog: ""          # Agent decomposes into tasks
+    in_work: ""          # Agent picks up for development
+    dev_done: ""         # Development complete
+    ready_to_test: ""    # Ready for verification
+    testing: ""          # Agent verifying
+    to_release: ""       # Verified, ready to deploy
+    reopened: ""         # Failed verification
+    done: ""             # Deployed to production
+  # Display names shown on the board for each option above (e.g. "Todo",
+  # "In Progress", "Done"). Harvested by /nacl-init alongside the ids in
+  # the same `gh project field-list` pass, so verbs never re-fetch names.
+  status_names:
+    user_requests: ""
+    backlog: ""
+    in_work: ""
+    dev_done: ""
+    ready_to_test: ""
+    testing: ""
+    to_release: ""
+    reopened: ""
+    done: ""
+  # Issue labels for classifying tasks. Values are label names, not ids.
+  labels:
     task_type:
-      id: ""
-      states:
-        task: ""
-        bug: ""
-        feature: ""
-    module:
-      id: ""
-      states: {}        # Add your modules: { frontend: "id", backend: "id" }
+      task: "type:task"
+      bug: "type:bug"
+      feature: "type:feature"
+    module: {}           # Add your modules: { frontend: "module:frontend" }
     source:
-      id: ""
-      states:
-        user: ""
-        agent: ""
-  # Auto-create bug tasks from QA results
+      user: "source:user"
+      agent: "source:agent"
+  # Auto-create bug issues from QA results
   auto_create_bugs:
     critical: true      # always create (cannot disable)
-    major: true         # default: create in Reopened column
+    major: true         # default: create with the `reopened` status
     minor: false        # default: skip (reduce noise)
 
 # Deployment

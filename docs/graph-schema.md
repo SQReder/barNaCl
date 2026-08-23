@@ -137,7 +137,10 @@ System Analysis nodes capture the "how the system is built" level — modules, u
 | `HAS_REQUIREMENT` | `UseCase` → `Requirement` | Use case governed by requirement |
 | `REALIZED_BY` | `Requirement` → `ActivityStep`/`FormField`/`Form`/`Screen` | `provenance: 'authored'|'backfill'`, `anchor_kind: 'functional'|'behavioral'|'validation'|'interface'` — the outgoing anchor from a requirement to what implements it; target label must match `anchor_kind` (validator L3.7b). Many-valued. Exempt (no edge required): NFR/ADR/question/assumption-class requirements, or any requirement flagged `anchor_exempt=true`. Hard L3.7 CRITICAL gate |
 | `DEPENDS_ON` | `UseCase` → `UseCase` | Use case dependency |
+| `DEPENDS_ON` | `Module` → `Module` | `type`, `description` — inter-module dependency (written by `nacl-sa-architect` Step 3.1) |
 | `ACTOR` | `UseCase` → `SystemRole` | Role that performs use case |
+| `HAS_INBOUND_ACTION` | `Component` → `Form` | `uc` (merge key — the UseCase the affordance triggers), `affordance`, `label`, `updated` — user affordance that opens the form (written by `nacl-sa-ui` navigation Phase 3.3, W7) |
+| `ACQUIRES_LOCK` | `RuntimeTransition` → `RuntimeLock` | Runtime-contract subgraph (written by `nacl-sa-uc` runtime; full shape: `nacl-sa-uc/references/runtime-contract.cypher`) |
 | `HAS_ATTRIBUTE` | `DomainEntity` → `DomainAttribute` | Entity owns attribute |
 | `RELATES_TO` | `DomainEntity` → `DomainEntity` | `rel_type`, `cardinality` |
 | `HAS_ENUM` | `DomainEntity` → `Enumeration` | Entity uses enum type |
@@ -209,13 +212,21 @@ Tech Lead nodes capture the implementation level — tasks, waves, API endpoints
 
 | Label | Description | Key Properties |
 |---|---|---|
-| `Task` | A development task with phase tracking | `id`, `title`, `status`, `wave`, `priority`, `phase_be`, `phase_fe`, `phase_sync`, `phase_review_be`, `phase_review_fe`, `phase_qa`, `created`, `updated` |
-| `Wave` | A development wave (sprint-like grouping) | `id`, `number` |
+| `Task` | A development task with phase tracking | `id`, `title`, `type`, `status`, `wave`, `priority`, `phase_be`, `phase_fe`, `phase_sync`, `phase_review_be`, `phase_review_fe`, `phase_qa`, `created`, `updated` |
+| `Wave` | A development wave (sprint-like grouping). Merge key is `number`; `id` is derived as `WAVE-<number>` and is never a caller input | `id`, `number`, `name`, `status` |
 | `APIEndpoint` | An API endpoint implemented by a task | `id`, `path` |
 | `Risk` | A pre-mortem-identified failure mode | `id`, `scenario`, `category`, `classification`, `urgency`, `detection`, `mitigation`, `status`, `accepted_rationale` |
 | `Premortem` | A pre-mortem run against a task or use case | `id`, `verdict`, `date`, `target`, `created_by` |
 
-`status` values: `pending`, `in_progress`, `ready_for_review`, `approved`, `done`
+`status` values: `pending`, `in_progress`, `ready_for_review`, `approved`, `done`.
+This table is the single owner of the `status` vocabulary; queries and skills must
+filter on these values only. For recommendation purposes (`/nacl-tl-next`,
+`tl_actionable_tasks`): `pending`, `in_progress`, `ready_for_review`, and
+`approved` are actionable; `done` is terminal.
+`type` values: `be`, `fe`, `tech`, `bug`, `feature`. This table is the single
+owner of the `type` vocabulary. `nacl-tl-plan` writes `be`/`fe` for UC task
+pairs, `tech` for TECH tasks; `bug` is for fix tasks from QA batches, `feature`
+for standalone feature tasks with no UC pair.
 `priority` values: `critical`, `high`, `medium`, `low`
 Phase field values (all phase_* fields): `pending`, `in_progress`, `ready_for_review`, `approved`, `done`
 
@@ -245,7 +256,7 @@ Phase field values (all phase_* fields): `pending`, `in_progress`, `ready_for_re
 | Index | `Task` | `status` |
 | Index | `Task` | `wave` |
 | Index | `Task` | `title` |
-| Index | `Wave` | `number` |
+| Unique constraint | `Wave` | `number` |
 | Index | `APIEndpoint` | `path` |
 | Index | `Risk` | `status` |
 | Index | `Risk` | `urgency` |

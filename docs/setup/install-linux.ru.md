@@ -47,6 +47,20 @@ claude login
 Claude Code Desktop в 2.24.0 использует marketplace-плагин `nacl`; на одной машине
 выбирайте один Claude-канал. См. [Установку скиллов](install-skills.ru.md).
 
+### 4. GitHub CLI (gh)
+
+Трекинг задач использует GitHub Issues + Projects v2 через CLI `gh`.
+Установите `gh` (>= 2.90), авторизуйтесь и выдайте scope `project`:
+
+```bash
+sudo apt install -y gh   # или: sudo dnf install -y gh
+gh auth login
+gh auth refresh -s project
+```
+
+NaCl не хранит API-ключ. Запустите `/nacl-init` в проекте, чтобы создать или
+выбрать доску и записать её id в `config.yaml`.
+
 ## Установка
 
 ### Клонировать репозиторий
@@ -77,7 +91,6 @@ alias nacl-update='sh ~/NaCl/scripts/install-claude-code-skills.sh'
 
 ```bash
 cd ~/NaCl/docmost-sync && npm install && npm run build
-cd ~/NaCl/yougile-setup && npm install && npm run build
 ```
 
 ## Графовая инфраструктура
@@ -93,16 +106,22 @@ cd ~/NaCl/yougile-setup && npm install && npm run build
 
 ### Установка в UI
 
-Установите доверенную карточку NaCl из **Plugins**, выдайте только показанные права,
-полностью перезапустите Codex и в новой задаче проверьте `status=VERIFIED`,
-`mode=plugin-only` и `executionLocation=installed-cache` через `nacl_installation_doctor`.
+После публичного релиза установите официальную Skills-only карточку NaCl из
+**Plugins** один раз, выдайте только показанные права, откройте новую задачу
+проекта и запустите read-only preflight `nacl-init`. После подтверждённого
+bootstrap, создания launcher без секрета и записи проектного
+`.codex/config.toml` откройте ещё одну новую задачу в том же каноническом
+доверенном корне для загрузки проектного MCP. Проектный `.mcp.json` относится
+только к Claude/compatibility. Публичный MCP и повторная Git-установка не нужны. До
+публикации используйте отдельно описанный immutable Git/full-plugin канал
+совместимости и его installation doctor.
 
 ### Граф и авторизация
 
 Используйте контейнер Neo4j 5 Community проекта через Docker Engine/Desktop или подключитесь к
 отдельно администрируемому VPS. Доступ к серверу означает доступ ко всем базам
-проектов на нём; `project_scope` маршрутизирует, но не авторизует. Публичный HTTP/OAuth и релиз
-остаются `NOT_RUN`.
+проектов на нём; `project_scope` маршрутизирует, но не авторизует. Skills-only
+путь использует локальный/проектный MCP и не добавляет публичный HTTP/OAuth.
 
 ## Дальше
 

@@ -255,7 +255,8 @@ reads only — no `.cypher` export fallback. Unreachable graph →
   `nacl-sa-ui/references/reachability.cypher` § 4 — any returned row is
   a blocker with reason ∈ {`no-form`, `no-inbound-action`,
   `unreachable-component`}.
-- Exemption flags recognised on the UseCase node: `actor='SYSTEM'`,
+- Exemption flags: system actor (related `SystemRole.name` is `'SystemBot'`,
+  the spelling `nacl-sa-uc` writes, or legacy `'SYSTEM'`),
   `has_ui=false`, `entrypoint_type ∈ {deep-link-only, embed-only}`. UCs
   exempt via the latter need a signed exception naming the operational
   context.

@@ -113,10 +113,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/nacl-core/SKILL.md` for:
 | Branch prefix | `git.branch_prefix` > fallback `"feature/"` |
 | Build command | `modules.[name].build_cmd` > fallback `npm run build` |
 | Test command | `modules.[name].test_cmd` > fallback `npm test` |
-| YouGile columns | `yougile.columns.*` |
+| GitHub statuses | `github.status.*` |
 | Deploy config | `deploy.staging.*` |
+| Tracker verbs | `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment |
 
-If config.yaml missing -> use fallback defaults. If YouGile missing -> skip task moves.
+If config.yaml missing -> use fallback defaults. If GitHub Projects is not configured -> skip status moves.
 
 ---
 
@@ -128,6 +129,7 @@ Conductor persists its state for resumption:
 {
   "branch": "feature/FR-001-generation-controls",
   "baseBranch": "main",
+  "intake_id": "intake-2026-04-04",
   "items": [
     { "id": "FR-001", "type": "feature", "ucs": ["UC028", "UC029"] },
     { "id": "BUG-003", "type": "bug", "description": "Share button on mobile" }
@@ -159,7 +161,7 @@ Conductor persists its state for resumption:
 
 ### Phase 0: INIT
 
-1. Read `config.yaml` (git strategy, modules, yougile)
+1. Read `config.yaml` (git strategy, modules, github)
 2. Check for existing `.tl/conductor-state.json`:
    - If exists -> **RESUME MODE** (see Resumption section below)
    - If not -> fresh start
@@ -247,12 +249,23 @@ RETURN fr.id AS feature_id, fr.title AS feature_title,
 **Critical difference from nacl-tl-conductor:** Delegates to `nacl-tl-plan` instead of `nacl-tl-plan`.
 
 For each FR item that needs planning:
-1. Launch sub-agent (Task tool): `/nacl:tl-plan --feature FR-NNN`
+1. Launch sub-agent (Task tool): `/nacl:tl-plan --feature FR-NNN --intake <intake_id>`
+   — pass the batch `intake_id` (from `conductor-state.json`) so tl-plan stamps
+   `Task.intake_id` on every task it creates. Without it, the Phase-4/4.5 gates
+   below (which filter `WHERE t.intake_id = $intakeId`) under-count the plan.
 2. Wait for completion
 3. Verify: `.tl/master-plan.md` updated, task files created in `.tl/tasks/`
 4. Parse execution waves from master-plan.md
 
 Update `conductor-state.json` with wave assignments.
+
+> **Intake-stamping invariant.** Every `Task` node in the batch — UC tasks and
+> TECH tasks alike, including any unplanned TECH task discovered mid-batch —
+> must carry `intake_id`. The conductor never MERGEs `Task` nodes itself; task
+> creation always goes through `nacl-tl-plan` (Step 2.4 stamps `intake_id`
+> from `--intake`). If a task must be added outside a planned wave, re-run
+> `nacl-tl-plan --intake <intake_id>` scoped to it rather than writing the
+> node by hand, so the Phase-4/4.5 gates keep counting the whole batch.
 
 ---
 
@@ -472,6 +485,7 @@ prefix). The value of `$evidence` follows this table:
 |---|---|---|
 | PASS | `<repo-relative path>` | `'test-GREEN:' + <path>` |
 | PASS | `"covered by existing test: <path>"` | `'test-GREEN:' + <path>` (path extracted from the suffix) |
+| PASS | `"verification: <path>"` (Workflow-B infrastructure PASS — path of the committed verification record, e.g. `.tl/tasks/TECH-013/verification.md`) | `'verify-GREEN:' + <path>` |
 | PASS | `"none — UNVERIFIED"` or missing | **HALT** — `CONDUCTOR HALTED — UNVERIFIED (PASS report missing Regression test line: <taskId>)`. Do NOT write `done`. |
 | PASS (the NO-TEST flag was REMOVED in W4-blocking-release; the `'no-test'` evidence string is no longer producible by this skill — see "Removed Flags" note below) | (n/a) | (n/a) |
 | UNVERIFIED | any | `'test-UNVERIFIED'` |
@@ -480,7 +494,8 @@ prefix). The value of `$evidence` follows this table:
 
 `<repo-relative path>` must be a forward-slash path without a leading `./`.
 If the sub-skill returned an absolute path, normalise to repo-relative
-(strip the project root prefix) before composing `$evidence`.
+(strip the project root prefix) before composing `$evidence`. The same
+normalisation applies to the path inside a `verification: <path>` value.
 
 ##### Graph writes
 
@@ -490,7 +505,7 @@ MATCH (t:Task {id: $taskId})
 SET t.status = 'done',
     t.commit = $commitHash,
     t.completed_at = datetime(),
-    t.verification_evidence = $evidence  // 'test-GREEN:<path>' or 'no-test'
+    t.verification_evidence = $evidence  // 'test-GREEN:<path>' or 'verify-GREEN:<path>'
 ```
 
 ```cypher
@@ -529,12 +544,13 @@ This keeps the graph in sync with the actual verification state.
 
 **Evidence rule:** `t.verification_evidence` is written for every terminal
 state EXCEPT `failed`. A PASS report that does not carry a parseable
-`Regression test: <path>` line is treated as a contract violation — the
-conductor HALTs rather than write `done` without evidence. The NO-TEST
-flag (which used to permit `'no-test'` evidence on PASS reports) was
-REMOVED in W4-blocking-release; `'no-test'` evidence is no longer
-producible by this skill. Bare PASS reports must produce `test-GREEN`
-or the conductor HALTs.
+`Regression test:` line — either a `<path>` (test-based) or
+`verification: <path>` (Workflow-B infrastructure record) — is treated as
+a contract violation — the conductor HALTs rather than write `done`
+without evidence. The NO-TEST flag (which used to permit `'no-test'`
+evidence on PASS reports) was REMOVED in W4-blocking-release; `'no-test'`
+evidence is no longer producible by this skill. Bare PASS reports must
+produce `test-GREEN` or `verify-GREEN` or the conductor HALTs.
 
 ### Removed Flags (W4-blocking-release)
 
@@ -573,7 +589,9 @@ After all development items have been processed:
    RETURN t.id AS taskId, t.status AS currentStatus
    ```
 
-   - Bind `$intakeId` to the current intake (from conductor-state.json header).
+   - Bind `$intakeId` to the current intake — the `intake_id` field of
+     `.tl/conductor-state.json`. This is the same id the conductor passed to
+     `nacl-tl-plan --intake` in Phase 2, so every planned task carries it.
    - If the query returns **any rows**: HALT immediately.
      Post this advisory and do NOT advance to Phase 5:
 
@@ -611,7 +629,9 @@ After all development items have been processed:
    RETURN t.id AS taskId, t.status AS currentStatus
    ```
 
-   - Bind `$intakeId` to the current intake (from conductor-state.json header).
+   - Bind `$intakeId` to the current intake — the `intake_id` field of
+     `.tl/conductor-state.json`. This is the same id the conductor passed to
+     `nacl-tl-plan --intake` in Phase 2, so every planned task carries it.
    - If the query returns **any rows**: HALT immediately.
      Post this advisory and do NOT advance to Phase 5:
 
@@ -776,7 +796,7 @@ assertion.
 | **P-S3** | `.tl/release-status.json` `release_tag` vs graph `release_tag` property | If `.tl/release-status.json.release_tag` is non-null, the graph has ≥1 `FeatureRequest {release_tag: <same>}` OR ≥1 `Task {release_tag: <same>}` for the intake. |
 | **P-S4** | `.tl/conductor-state.json` phase markers vs `.tl/status.json` terminal statuses | If `conductor-state.json.phase == "quality_gate_passed"`, then every entry in `status.json.tasks[*].status` for the intake is terminal (`done` / `verified-pending` / `blocked` / `failed`). No `pending` / `in_progress` may remain. |
 | **P-S5** | `.tl/conductor-state.json` per-task entries vs live graph `Task.status` | For every `taskId` in `conductor-state.json.{techTasks, ucTasks}`, the live graph `Task {id: <id>, intake_id: <intake>}.status` matches the JSON `status` field (mapped through the closed-set vocabulary: JSON `done` ↔ graph `done` / `verified-pending`; JSON `failed` ↔ graph `failed`; etc.). |
-| **P-S6** | live graph staleness (L8) for this intake's UC closure | No node in the intake's UC closure carries `review_status='stale'`. A change landed upstream (UC/entity/endpoint) but its dependents (typically Tasks) were never re-synced — `/nacl:tl-plan` clears them. Assertion: `MATCH (uc:UseCase {intake_id:$intake})-[:GENERATES\|HAS_REQUIREMENT\|USES_FORM*0..3]-(n) WHERE coalesce(n.review_status,'current')='stale' RETURN count(n)=0`. Mirrors `nacl-sa-validate` L8 / release condition #7; the W4 override gate is `stale-downstream`. |
+| **P-S6** | live graph staleness (L8) for this intake's UC closure | No node in the intake's UC closure carries `review_status='stale'`. A change landed upstream (UC/entity/endpoint) but its dependents (typically Tasks) were never re-synced — `/nacl:tl-plan` clears them. Assertion: `MATCH (uc:UseCase {intake_id:$intake})-[:GENERATES\|HAS_REQUIREMENT\|USES_FORM*0..3]-(n) WHERE coalesce(n.review_status,'current')='stale' RETURN count(n)=0`. Mirrors `nacl-sa-validate` L8.1 / release condition #7a; the W4 override gate is `stale-downstream`. Deliberately keyed on `'stale'` only: `spec_drift` marks shipped code awaiting a review verdict, which re-planning cannot supply, so it is graded against a budget by L8.1b at release time rather than blocking every intake. |
 
 In addition, recording-only (informational, not blocking):
 
@@ -940,7 +960,7 @@ Delivery:
   Verify: PASS (code analysis + E2E)
   Deploy: staging healthy (https://staging.example.com)
 
-YouGile: completed tasks -> ToRelease
+GitHub Projects: completed issues -> ToRelease
 
 Graph: Task nodes updated (3 done, 1 failed)
 
@@ -1055,9 +1075,9 @@ phase = "complete":
 
 ---
 
-## YouGile Integration
+## GitHub Projects Integration
 
-| Phase | Column Transition | Actor |
+| Phase | Status Transition | Actor |
 |-------|------------------|-------|
 | Phase 0 (init) | UserRequests -> Backlog | nacl-tl-intake (before conductor) |
 | Phase 3 (dev start) | Backlog -> InWork | conductor (or nacl-tl-full internally) |
@@ -1067,7 +1087,7 @@ phase = "complete":
 | Phase 5 (verify fail) | Testing -> Reopened | nacl-tl-verify (inside nacl-tl-deliver) |
 | Phase 6 (release) | ToRelease -> Done | nacl-tl-release (merges PRs, verifies deploy, tags version) |
 
-Conductor does NOT directly move YouGile tasks. It delegates to sub-skills that handle their own YouGile transitions. Conductor only reads YouGile state for awareness.
+Conductor does NOT directly move GitHub Projects issues. It delegates to sub-skills that handle their own GitHub Projects transitions. Conductor only reads GitHub Projects state for awareness.
 
 ---
 
@@ -1105,7 +1125,7 @@ nacl-tl-conductor is the process manager that ties everything together.
 - Write or review code (delegates to nacl-tl-dev-be/fe via nacl-tl-full)
 - Run tests (delegates to nacl-tl-full, nacl-tl-verify)
 - Create specifications (delegates to nacl-sa-feature via nacl-tl-intake)
-- Move YouGile tasks (delegates to sub-skills)
+- Move GitHub Projects issues (delegates to sub-skills)
 - Query Neo4j during development (nacl-tl-full and nacl-tl-plan handle that)
 
 ### What conductor DOES do:
@@ -1159,7 +1179,7 @@ If `mcp__neo4j__write-cypher` fails when updating Task node status:
 
 ## References
 
-- `config.yaml` -> git strategy, modules, deploy, yougile
+- `config.yaml` -> git strategy, modules, deploy, github
 - `.tl/master-plan.md` -> wave structure, task dependencies
 - `.tl/status.json` -> per-UC phase tracking
 - `.tl/conductor-state.json` -> conductor's own state (created by this skill)

@@ -23,7 +23,7 @@
       ],
       "legacy_derived_req_ids": [],
       "id": "FR-LEG-001",
-      "yougile_id": "1fa1f6d5-f6cf-4e2e-b5a0-b3e9a8118d0d",
+      "tracker_id": "1fa1f6d5-f6cf-4e2e-b5a0-b3e9a8118d0d",
       "status": "shipped"
     }
   },
@@ -83,7 +83,7 @@
       ],
       "legacy_derived_req_ids": [],
       "id": "FR-LEG-003",
-      "yougile_id": "1de0941c-2112-4057-8f56-22b3cc70a008",
+      "tracker_id": "1de0941c-2112-4057-8f56-22b3cc70a008",
       "status": "shipped"
     }
   },
@@ -111,7 +111,7 @@
       ],
       "legacy_derived_req_ids": [],
       "id": "FR-LEG-004",
-      "yougile_id": "28120077-32db-402e-93d3-ce20fafb43e0",
+      "tracker_id": "28120077-32db-402e-93d3-ce20fafb43e0",
       "status": "shipped"
     }
   },
@@ -132,7 +132,7 @@
       "legacy_generated_uc_ids": [
         "UC-512"
       ],
-      "yougile_card_id": "7c810446-501c-4582-a7ba-24772cb1503a",
+      "tracker_card_id": "7c810446-501c-4582-a7ba-24772cb1503a",
       "updated_at": "2026-04-28T21:43:31.598000000+00:00",
       "legacy_extended_uc_ids": [],
       "legacy_origin": "FR-005",
@@ -259,7 +259,7 @@
       ],
       "legacy_derived_req_ids": [],
       "id": "FR-LEG-009",
-      "yougile_id": "48bfcef4-bdc4-4b1a-a855-dc7442308098",
+      "tracker_id": "48bfcef4-bdc4-4b1a-a855-dc7442308098",
       "status": "shipped"
     }
   },

@@ -58,6 +58,26 @@ self-sufficient task files for dev agents (`nacl-tl-dev-be`, `nacl-tl-dev-fe`).
 | `--feature` | `FR-NNN` | Plan only UCs from a feature request. Resolves the UC list and `new`/`modified` split from the **graph** (`(:FeatureRequest)-[:INCLUDES_UC]->`), falling back to `.tl/feature-requests/FR-NNN.md` only if the node is absent (Step 1.5b). |
 | `wave-start` | `0` (default) | Starting wave number (for incremental planning) |
 | `--overwrite` | (flag) | Destroy ALL existing Task/Wave nodes and re-plan from scratch. Default is incremental (Step 1.5b); use this only for an intentional clean rebuild. |
+| `--intake` | `<intake-id>` | Batch provenance. Stamps `Task.intake_id` on every task this run creates/reopens **and `UseCase.intake_id` on every UC it plans**, so both the conductor's Phase-4/4.5 task gates (`WHERE t.intake_id = $intakeId`) and its Phase-4.5 P-S6 UC-closure staleness gate (`(:UseCase {intake_id:$intake})`) see the whole batch. Optional; omit for a standalone plan. |
+
+### Configuration Resolution — `$intakeId`
+
+Resolve the `$intakeId` parameter for the Step 2.4 Task MERGE once, at the
+start of the run, in this order:
+
+1. The `--intake <id>` argument, if given.
+2. Otherwise, the `intake_id` field of `.tl/conductor-state.json`, if that
+   file exists (the conductor writes it there — this is how a conductor-driven
+   plan inherits the batch id without the operator retyping it).
+3. Otherwise `null`.
+
+Bind the resolved value as the `$intakeId` parameter on **every** Step 2.4
+write (the template references it twice in one statement — the `Task` stamp and
+the source-`UseCase` stamp — so it must always be bound: pass literal `null`
+when absent; `coalesce($intakeId, t.intake_id)` / `coalesce($intakeId,
+uc.intake_id)` then leave any prior value untouched). Do NOT infer the id from
+the branch name or the prompt text — resolve it deterministically from the two
+sources above only.
 
 ---
 
@@ -211,10 +231,48 @@ RETURN DISTINCT uc.id AS uc_id, uc.stale_origin AS origin
 **Incremental algorithm (default when tasks exist):**
 1. `stale_set` = UCs from Signal 1 ∪ Signal 2 (both drift-confirmed).
 2. `new_set` = UCs from `INCLUDES_UC {kind:'new'}` (or in-scope UCs) with **no** `GENERATES` edge yet.
-3. Regenerate task files **only** for `stale_set ∪ new_set`. UCs not in either set are left untouched — their tasks and dev state survive.
+3. Regenerate task files **only** for `stale_set ∪ new_set`. UCs not in either set are left untouched — their tasks and dev state survive. Within the stale set, tasks whose status is `done`/`verified-pending` keep their dev state too — only their files regenerate (see the **Stale+done policy** below).
 4. Use `MERGE (t:Task {id: $taskId})` (Step 2.4) so re-running is idempotent at the node level: the same `UC###-BE`/`UC###-FE` ids are updated in place, never duplicated.
 5. On each successful regeneration, stamp `planned_from_version` and **clear** the staleness flag (Step 2.4).
 6. If `stale_set ∪ new_set` is empty, report "plan is current — nothing to regenerate" and stop.
+
+**Stale+done policy (dev state survives re-planning).** Split the stale TASKS
+(per task, not per UC — one UC may have one preserved and one reset task) by
+current status before regenerating:
+
+- **Active stale tasks** (status is anything but `done`/`verified-pending`):
+  regenerate files AND reset dev state — Step 2.4 sets `status` and every
+  `phase_*` back to `'pending'` so the next dev run rebuilds from the fresh
+  snapshot. This includes `blocked`/`failed`/`regression`: the spec change is
+  usually what unblocks them, so they re-queue.
+- **Shipped stale tasks** (status `done` or `verified-pending`): the code
+  already shipped — re-planning must NOT reopen it. Regenerate the task files
+  from the current spec and prepend a delta section to `task-be.md`/`task-fe.md`:
+  `## Delta since v<planned_from_version>`, listing what changed between the
+  baked snapshot and the current spec. Step 2.4 PRESERVES `status`, every
+  `phase_*`, `commit`, and `verification_evidence`. The delta CODE is carried
+  by a NEW task of the feature — normally the FR's `kind:'new'` UC tasks,
+  whose `DEPENDS_ON` edges point at the shipped tasks; name the carrier task
+  next to each shipped stale task in the plan report ("Delta carried by: ...").
+  If no new task can carry the delta, HALT and ask the operator: either they
+  explicitly reopen the shipped task (the ONLY sanctioned reset — statement
+  below, run only on in-session operator confirmation), or the delta becomes a
+  follow-up feature. Reopening is never a MERGE side effect.
+- Do NOT hand shipped stale tasks to the deterministic wave planner — they are
+  no longer execution units. Read each one's existing `t.wave` in the same
+  query that reads its status and pass it as `$waveNumber` in Step 2.4, so the
+  `IN_WAVE` re-link is a no-op. When rewriting `.tl/status.json`, keep their
+  real status — do not list them as pending.
+
+```cypher
+// mcp__neo4j__write-cypher — operator-approved reopen ONLY (explicit
+// confirmation in-session; never automatic)
+MATCH (t:Task {id: $taskId})
+SET t.status = 'pending', t.updated = datetime(),
+    t.phase_be = 'pending', t.phase_fe = 'pending', t.phase_sync = 'pending',
+    t.phase_review_be = 'pending', t.phase_review_fe = 'pending',
+    t.phase_qa = 'pending'
+```
 
 **First Фаза-0 plan on an existing project — baseline, don't regenerate.** If Tasks
 exist but none has `planned_from_version` (project just upgraded), do NOT treat
@@ -462,38 +520,98 @@ Create TECH tasks for Wave 0. Common TECH tasks:
 
 Adjust list based on what the project actually needs (infer from graph content).
 
+#### Maintenance TECH tasks (post-hoc, no UC / no FR)
+
+Maintenance work on an existing project — a graph restoration, a tooling
+migration, an infra repair — has no `UseCase` or `FeatureRequest` anchor and
+does not belong in Wave 0, so none of the scope parameters above can express
+it. Registering such a task **by hand is sanctioned**, provided every
+hand-authored node carries provenance stamps that distinguish it from
+plan-generated tasks:
+
+```cypher
+MERGE (t:Task {id: $taskId})           // TECH-<KEBAB-SLUG>, e.g. TECH-GRAPH-NORMALIZE
+SET t.title = $title,
+    t.type = 'tech',
+    t.status = coalesce(t.status, 'pending'),  // never reset an in-flight task on re-run
+    t.synthetic = true,                 // MANDATORY: not produced by a plan run
+    t.authored_by = 'hand-written',     // MANDATORY: names the writer
+    t.created = coalesce(t.created, datetime()),
+    t.updated = datetime()
+WITH t
+MATCH (w:Wave {number: $waveNumber})    // an existing wave; never Wave 0
+MERGE (t)-[:IN_WAVE]->(w)
+```
+
+A hand-authored task without both stamps is a schema violation, not a
+convention choice: downstream gates (`nacl-tl-ship` Step 1.0) rely on the
+stamps to tell deliberate maintenance registration apart from a task that
+merely bypassed planning.
+
 ### Step 2.4: Create Wave and Task nodes in Neo4j
 
 ```cypher
-// Create Wave node
-MERGE (w:Wave {id: $waveId})
-SET w.number = $waveNumber,
+// Create Wave node.
+// MERGE by $waveNumber -- the stable, typed key that the Task block below and
+// graph-infra/queries/tl-queries.cypher both look waves up by. Wave.id is DERIVED
+// here and is never a caller input: Neo4j MERGE is case-sensitive, so an id passed
+// in a different case ('wave-7' vs 'WAVE-7') silently creates a SECOND Wave with
+// the same number. Canonical format: WAVE-<number>, uppercase.
+// w.status uses coalesce so re-planning never resets a wave already in progress.
+MERGE (w:Wave {number: $waveNumber})
+SET w.id = 'WAVE-' + toString($waveNumber),
     w.name = $waveName,
-    w.status = 'pending'
+    w.status = coalesce(w.status, 'pending')
 ```
+
+> Run once per project (idempotent) so the number-key guarantee is structural,
+> not conventional:
+>
+> ```cypher
+> CREATE CONSTRAINT wave_number_unique IF NOT EXISTS
+> FOR (w:Wave) REQUIRE w.number IS UNIQUE
+> ```
 
 ```cypher
 // Create Task node and link to Wave and UseCase.
 // MERGE by stable id ($taskId = "UC###-BE"/"UC###-FE") makes re-planning idempotent:
 // re-running updates the same node in place, never duplicates it.
 // $specVersion = the source UseCase.spec_version this task's files were generated from.
+// $type is one of 'be' | 'fe' | 'tech' | 'bug' | 'feature' — the vocabulary is
+// owned by docs/graph-schema.md (Task table). UC task pairs get 'be'/'fe',
+// TECH tasks 'tech'; 'bug' and 'feature' exist for fix tasks and standalone
+// feature tasks. /nacl:tl-next --be/--fe/--tech filters on exactly these values,
+// so any other spelling makes the task invisible to recommendation.
+// Preservation policy (stale+done, Step 1.5b): a task whose code already shipped
+// (status 'done' or 'verified-pending') keeps its status and phase_* progress —
+// and, untouched below hence preserved, its commit / verification_evidence.
+// Every other pre-existing task resets to 'pending' for re-development. On
+// CREATE t.status is null, so the create path gets 'pending' everywhere.
+// Reopening a shipped task is an explicit operator decision (Step 1.5b),
+// never a MERGE side effect.
 MERGE (t:Task {id: $taskId})
+WITH t, coalesce(t.status, '') IN ['done', 'verified-pending'] AS preserve
 SET t.title = $title,
     t.type = $type,
-    t.status = 'pending',
     t.wave = $waveNumber,
     t.agent = $agent,
-    t.phase_be = 'pending',
-    t.phase_fe = 'pending',
-    t.phase_sync = 'pending',
-    t.phase_review_be = 'pending',
-    t.phase_review_fe = 'pending',
-    t.phase_qa = 'pending',
     t.priority = coalesce($priority, 'medium'),
     t.planned_from_version = coalesce($specVersion, 0),
+    // Batch provenance: stamp the intake this plan run belongs to so the
+    // conductor's Phase-4/4.5 gates (WHERE t.intake_id = $intakeId) see every
+    // task this run created/reopened. $intakeId is OPTIONAL — a standalone
+    // /nacl:tl-plan passes null and coalesce keeps any prior value untouched.
+    t.intake_id = coalesce($intakeId, t.intake_id),
     t.created = coalesce(t.created, datetime()),
-    t.updated = datetime()
-// Clear any staleness flag: this task has just been re-synced from current spec.
+    t.updated = datetime(),
+    t.status          = CASE WHEN preserve THEN t.status                            ELSE 'pending' END,
+    t.phase_be        = CASE WHEN preserve THEN coalesce(t.phase_be, 'pending')        ELSE 'pending' END,
+    t.phase_fe        = CASE WHEN preserve THEN coalesce(t.phase_fe, 'pending')        ELSE 'pending' END,
+    t.phase_sync      = CASE WHEN preserve THEN coalesce(t.phase_sync, 'pending')      ELSE 'pending' END,
+    t.phase_review_be = CASE WHEN preserve THEN coalesce(t.phase_review_be, 'pending') ELSE 'pending' END,
+    t.phase_review_fe = CASE WHEN preserve THEN coalesce(t.phase_review_fe, 'pending') ELSE 'pending' END,
+    t.phase_qa        = CASE WHEN preserve THEN coalesce(t.phase_qa, 'pending')        ELSE 'pending' END
+// Clear any staleness flag: this task's FILES have just been re-synced from current spec.
 REMOVE t.review_status, t.stale_reason, t.stale_since, t.stale_origin
 WITH t
 MATCH (w:Wave {number: $waveNumber})
@@ -501,6 +619,15 @@ MERGE (t)-[:IN_WAVE]->(w)
 WITH t
 MATCH (uc:UseCase {id: $ucId})
 MERGE (uc)-[:GENERATES]->(t)
+// Batch provenance (UC side): stamp the intake onto the SOURCE UC so the
+// conductor's Phase-4.5 reconciliation gate P-S6 — which anchors on
+// (:UseCase {intake_id:$intake}) to bound this batch's UC closure — is
+// non-vacuous instead of matching zero UCs and passing trivially. Sibling of
+// the Task.intake_id stamp above: $intakeId is referenced by both the Task and
+// this UC write in the ONE statement, bound once, so a green Step 2.4b Task
+// check transitively proves this UC stamp landed too. $intakeId is OPTIONAL — a
+// standalone plan passes null and coalesce keeps any prior value untouched.
+SET uc.intake_id = coalesce($intakeId, uc.intake_id)
 // Clear the SOURCE UC's staleness in the same statement — the UC node is itself a
 // stamp target (sa-feature step 3g), and a lingering UC flag keeps L8 red even after
 // its tasks are cleared. Idempotent if the UC has multiple tasks.
@@ -511,16 +638,51 @@ REMOVE uc.review_status, uc.stale_reason, uc.stale_since, uc.stale_origin
 > generation: `RETURN coalesce(uc.spec_version, 0) AS spec_version`. Stamping it
 > here is what lets a later `nacl-tl-plan` run detect (Step 1.5b) that the task's
 > baked snapshot has fallen behind the UC. Clearing the staleness flag here (on
-> BOTH the Task and its source UC, in the one statement above) is the **only**
-> sanctioned way a node leaves `stale` — it certifies regeneration from the current
-> graph, satisfying `nacl-sa-validate` L8. Leaving the source UC stamped while
-> clearing only its Tasks is the easy mistake that keeps L8 red — hence the combined clear.
+> BOTH the Task and its source UC, in the one statement above) is the **canonical**
+> way a node leaves `stale` — it certifies regeneration from the current graph,
+> satisfying `nacl-sa-validate` L8. The narrow `nacl-tl-fix` / `nacl-tl-reconcile`
+> self-sync paths are also sanctioned, and every sanctioned clear must advance
+> `planned_from_version` in the same write — see the pfv-advance contract in
+> `provenance-gap-closure.md` (TL-core references). Leaving the source UC stamped
+> while clearing only its Tasks is the easy mistake that keeps L8 red — hence the
+> combined clear.
 
 ```cypher
 // Create dependency edge between tasks
 MATCH (t1:Task {id: $taskId}), (t2:Task {id: $dependsOnId})
 MERGE (t1)-[:DEPENDS_ON]->(t2)
 ```
+
+#### Step 2.4b: Post-write intake-stamp check (only when `$intakeId` is not null)
+
+The MERGE above can silently no-op a property write if the parameter is
+omitted from the write call (the historical failure mode: the run *reports*
+it stamped `intake_id`, but the graph keeps `null`, so the conductor's
+Phase-4 gates count fewer tasks than were planned). After creating every task,
+re-read the graph and assert the stamp actually landed. `$plannedTaskIds` is
+the list of every task id this run created or reopened.
+
+```cypher
+// intake_stamp_verification — run ONLY when $intakeId is not null.
+MATCH (t:Task) WHERE t.id IN $plannedTaskIds
+WITH collect(t) AS ts
+WITH ts, [t IN ts WHERE coalesce(t.intake_id, '') <> $intakeId] AS unstamped
+RETURN size(unstamped) AS unstamped_count,
+       [t IN unstamped | t.id] AS unstamped_ids
+```
+
+If `unstamped_count > 0`, **HALT** — do NOT report the plan as complete. The
+write did not take on `unstamped_ids`; re-run the Step 2.4 write for those
+tasks with `$intakeId` bound, then re-check. This gate is skipped entirely
+when `$intakeId` resolved to `null` (standalone plan — nothing to stamp).
+
+> **UC stamp coverage.** The same Step 2.4 statement also stamps
+> `UseCase.intake_id` on each source UC from the *same* `$intakeId` binding.
+> Because both writes share one parameter in one statement, a green Task check
+> above transitively proves the UC stamp landed — no separate UC re-read is
+> needed. This is what makes the conductor's Phase-4.5 P-S6 gate
+> (`MATCH (uc:UseCase {intake_id:$intake})…`) non-vacuous: without the stamp it
+> matches zero UCs and passes trivially, never catching a stale downstream node.
 
 ### Step 2.5: Re-link behavior slices (VERIFIED_BY)
 
@@ -1306,7 +1468,11 @@ If Task/Wave nodes already exist, the **default is incremental** (Step 1.5b):
 regenerate only the UCs whose `spec_version > planned_from_version`, or that an
 FR marked `modified`, or that carry a `stale` flag — leaving every other UC's
 tasks and in-progress dev state untouched. `MERGE`-by-id makes this safe to
-re-run; no duplicate Task nodes.
+re-run; no duplicate Task nodes. Stale tasks whose status is
+`done`/`verified-pending` keep status, phases, commit and verification
+evidence — only their files regenerate (with a delta section); the delta code
+is carried by a new task, and reopening is operator-only (Step 1.5b
+Stale+done policy).
 
 Full overwrite is opt-in via `--overwrite` only (it destroys in-progress dev
 state and re-bakes every snapshot):
@@ -1361,6 +1527,8 @@ MATCH (n) WHERE n:Task OR n:Wave DETACH DELETE n
 # Change-tracking writes:
 - Task.planned_from_version := source UseCase.spec_version (on every regen)
 - REMOVE review_status/stale_* on regenerated Task and its source UseCase (clears L8 staleness)
+- Task.status / phase_* preserved when status IN {done, verified-pending} (Stale+done policy); reset to 'pending' otherwise
+- Task.commit / Task.verification_evidence: never written by this skill (survive every regen)
 
 # TL layer edges created:
 - (Task)-[:IN_WAVE]->(Wave)

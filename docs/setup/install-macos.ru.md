@@ -35,6 +35,20 @@ Claude Code Desktop устанавливает плагин `nacl` из marketpl
 командами Claude; не совмещайте его с CLI-каналом на одной машине. См.
 [Выбор канала](install-skills.ru.md#выберите-канал).
 
+### 5. GitHub CLI (gh)
+
+Трекинг задач использует GitHub Issues + Projects v2 через CLI `gh`.
+Установите `gh` (>= 2.90), авторизуйтесь и выдайте scope `project`:
+
+```bash
+brew install gh
+gh auth login
+gh auth refresh -s project
+```
+
+NaCl не хранит API-ключ. Запустите `/nacl-init` в проекте, чтобы создать или
+выбрать доску и записать её id в `config.yaml`.
+
 ## Установка
 
 ### Клонировать репозиторий
@@ -64,7 +78,6 @@ alias nacl-update='sh ~/NaCl/scripts/install-claude-code-skills.sh'
 
 ```bash
 cd ~/NaCl/docmost-sync && npm install && npm run build
-cd ~/NaCl/yougile-setup && npm install && npm run build
 ```
 
 ## Графовая инфраструктура
@@ -87,17 +100,23 @@ find ~/.agents/skills -maxdepth 1 -type l -name 'nacl-*' | wc -l
 
 ### Установка в UI
 
-Нормальный Codex-путь — полный плагин NaCl из **Plugins**. Установите доверенную
-карточку, выдайте только показанные права, перезапустите Codex и в новой задаче
-проверьте `status=VERIFIED`, `mode=plugin-only` и `executionLocation=installed-cache` через
-`nacl_installation_doctor`. Checkout и терминал для этой установки не нужны.
+После публичного релиза нормальный Codex-путь — официальная Skills-only
+карточка NaCl из **Plugins**. Установите её один раз, выдайте только показанные
+права, откройте новую задачу проекта и запустите read-only preflight
+`nacl-init`. После подтверждённого bootstrap, создания launcher без секрета и
+записи проектного `.codex/config.toml` откройте ещё одну новую задачу в том же
+каноническом доверенном корне для загрузки проектного MCP. Проектный
+`.mcp.json` относится только к Claude/compatibility. Checkout, терминал,
+публичный MCP и повторная Git-установка не нужны. До публикации карточки
+используйте отдельно описанный immutable Git/full-plugin канал совместимости и
+его installation doctor.
 
 ### Граф и авторизация
 
 Для локального контейнера Neo4j 5 Community проекта используйте Docker Desktop или
 подключитесь к отдельно администрируемому VPS. Доступ к серверу означает доступ ко всем базам
-проектов на нём; `project_scope` маршрутизирует, но не авторизует. Публичный HTTP/OAuth и релиз
-остаются `NOT_RUN`.
+проектов на нём; `project_scope` маршрутизирует, но не авторизует. Skills-only
+путь использует локальный/проектный MCP и не добавляет публичный HTTP/OAuth.
 
 ## Дальше
 

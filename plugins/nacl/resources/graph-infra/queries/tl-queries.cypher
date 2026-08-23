@@ -62,22 +62,30 @@ RETURN t.id AS blocked_task, t.title AS blocked_title, t.status AS blocked_statu
 // ---------------------------------------------------------------------------
 MATCH (t:Task)
 RETURN t.status AS status, count(t) AS count
+// Status vocabulary is owned by docs/graph-schema.md:
+// pending | in_progress | ready_for_review | approved | done
 ORDER BY
   CASE t.status
     WHEN 'done' THEN 1
-    WHEN 'in_progress' THEN 2
-    WHEN 'todo' THEN 3
-    ELSE 4
+    WHEN 'approved' THEN 2
+    WHEN 'ready_for_review' THEN 3
+    WHEN 'in_progress' THEN 4
+    WHEN 'pending' THEN 5
+    ELSE 6
   END;
 
 
 // ---------------------------------------------------------------------------
 // Query: tl_actionable_tasks
-// Description: Tasks whose ALL dependencies are status='done'.
-//              These are the tasks that can be started right now.
+// Description: Non-terminal tasks whose ALL dependencies are status='done'.
+//              These are the tasks that can be started or advanced right now.
+//              Actionable = every declared status except 'done' (vocabulary
+//              owner: docs/graph-schema.md). 'ready_for_review' and 'approved'
+//              are deliberately included: a task parked in review is the most
+//              actionable thing in the project, not something to hide.
 // ---------------------------------------------------------------------------
 MATCH (t:Task)
-WHERE t.status IN ['todo', 'pending']
+WHERE t.status IN ['pending', 'in_progress', 'ready_for_review', 'approved']
 AND NOT EXISTS {
   MATCH (t)-[:DEPENDS_ON]->(dep:Task) WHERE dep.status <> 'done'
 }
@@ -122,9 +130,14 @@ RETURN t, uc,
 MATCH (t:Task)-[:IN_WAVE]->(w:Wave)
 RETURN w.number AS wave,
        count(t) AS total,
+       // Buckets are exhaustive over the declared status vocabulary
+       // (docs/graph-schema.md) so they always sum to `total`.
        count(CASE WHEN t.status = 'done' THEN 1 END) AS done,
+       count(CASE WHEN t.status = 'approved' THEN 1 END) AS approved,
+       count(CASE WHEN t.status = 'ready_for_review' THEN 1 END) AS ready_for_review,
        count(CASE WHEN t.status = 'in_progress' THEN 1 END) AS in_progress,
-       count(CASE WHEN t.status IN ['todo', 'pending'] THEN 1 END) AS pending,
+       count(CASE WHEN t.status = 'pending' THEN 1 END) AS pending,
+       count(CASE WHEN NOT t.status IN ['done', 'approved', 'ready_for_review', 'in_progress', 'pending'] THEN 1 END) AS off_vocabulary,
        CASE WHEN count(t) > 0
          THEN round(100.0 * count(CASE WHEN t.status = 'done' THEN 1 END) / count(t))
          ELSE 0 END AS progress_pct
@@ -161,7 +174,8 @@ RETURN 'qa' AS phase, t.phase_qa AS status, count(t) AS count;
 //              Factors: priority, wave, dependency satisfaction, phase progress.
 // ---------------------------------------------------------------------------
 MATCH (t:Task)-[:IN_WAVE]->(w:Wave)
-WHERE t.status IN ['todo', 'pending']
+// Same actionable set as tl_actionable_tasks (vocabulary owner: docs/graph-schema.md)
+WHERE t.status IN ['pending', 'in_progress', 'ready_for_review', 'approved']
 AND NOT EXISTS {
   MATCH (t)-[:DEPENDS_ON]->(dep:Task) WHERE dep.status <> 'done'
 }

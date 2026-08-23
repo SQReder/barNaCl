@@ -37,7 +37,10 @@ done
 
 ## Шаг 3: MCP-сервер Neo4j
 
-Отдельного npm-пакета больше нет — `@anthropic/neo4j-mcp` был ранним npm-лаунчером и был
+Путь через `.mcp.json` в шагах 3-4 относится только к Claude
+Code/full-plugin compatibility; Codex использует доверенный проектный
+`.codex/config.toml`, как описано ниже. Отдельного npm-пакета больше нет —
+`@anthropic/neo4j-mcp` был ранним npm-лаунчером и был
 заброшен (холодный старт дольше 30 секунд регулярно упирался в таймаут подключения MCP, а
 баннер в stdout ломал stdio JSON-RPC поток). Теперь `/nacl-init` сам скачивает официальный
 Go-бинарник из релизов GitHub `neo4j/mcp`:
@@ -48,7 +51,7 @@ Go-бинарник из релизов GitHub `neo4j/mcp`:
 
 Скачивается **версия-запиненный, проверенный по sha256** релиз-ассет (пин и контрольные
 суммы лежат в `nacl-tl-core/scripts/neo4j-mcp.pin`) в `~/.neo4j-mcp-bin/neo4j-mcp`, и
-`.mcp.json` записывается сразу с путём к этому бинарнику — без поиска в `PATH`, без
+Claude-совместимый `.mcp.json` записывается сразу с путём к этому бинарнику — без поиска в `PATH`, без
 глобальной установки. Чтобы отслеживать другой релиз, задайте `NEO4J_MCP_VERSION=<tag>`
 перед запуском `/nacl-init` (или `NEO4J_MCP_VERSION=latest`, чтобы отключить пин — тогда
 отключается и проверка контрольной суммы, об этом печатается явное предупреждение).
@@ -110,7 +113,7 @@ Claude выполнить `mcp__neo4j__read-cypher "RETURN 1"` в новой с�
 
 ## Параллельные сессии и worktree
 
-Конфиг (`config.yaml`, `.mcp.json`) и графовая инфраструктура (`graph-infra/`) живут в
+Конфиг (`config.yaml`, Claude `.mcp.json`, Codex `.codex/config.toml`) и графовая инфраструктура (`graph-infra/`) живут в
 **основной рабочей копии** — запускайте `/nacl-init` только оттуда, никогда из связанного
 worktree (у worktree нет своего `.mcp.json`). Параллельные сессии Claude Code, включая
 несколько окон Desktop, работают с одним и тем же графом проекта: одновременно запускайте
@@ -182,16 +185,46 @@ Docker Engine и Docker Desktop поддерживаются; для Engine по
   runtime; для remote обязателен `graph.remote.secret_source` (`env:NEO4J_PASSWORD` или
   `server-route:<id>`). Если env или внешний провайдер недоступен, остановитесь и исправьте провайдер:
   не используйте demo/default пароль и не записывайте сырой пароль в файлы проекта
-- **MCP не подключается**: сначала выполните `node "$HOME/.claude/skills/nacl-core/scripts/graph-doctor.mjs"` (CLI-канал) или `node "$(nacl-home)/nacl-core/scripts/graph-doctor.mjs"` (канал плагина Desktop) для проверки живости. Убедитесь, что бинарник существует и исполняем (`ls -l ~/.neo4j-mcp-bin/neo4j-mcp`), `.mcp.json` в корне проекта указывает на этот путь, затем начните новую сессию — MCP-серверы подхватываются только при старте сессии, а не при перезапуске внутри неё; `/mcp reconnect` новые записи `.mcp.json` тоже не видит
+- **MCP не подключается**: сначала выполните `node "$HOME/.claude/skills/nacl-core/scripts/graph-doctor.mjs"` (CLI-канал) или `node "$(nacl-home)/nacl-core/scripts/graph-doctor.mjs"` (канал плагина Desktop) для проверки живости. Для Claude проверьте, что `.mcp.json` в корне проекта указывает на исполняемый бинарник, затем начните новую сессию. Для Codex проверьте канонический доверенный корень и стабильную запись `[mcp_servers.nacl_neo4j]` в `.codex/config.toml`: `command` — абсолютный путь к найденному Node executable, `args` содержат project launcher, `--binary` и проверенный бинарник, а `env` — только несекретные параметры подключения. Откройте новую задачу и потребуйте handshake/read evidence. Claude `.mcp.json` никогда не доказывает pickup в Codex
 
 ## Режимы графа Codex
 
 ### Локальный граф проекта
 
 По умолчанию Codex использует один контейнер Neo4j 5 Community и постоянные volumes на
-проект. `nacl-init` планирует и создаёт стек, ждёт health, загружает схему и фиксирует
-маршрут. Полный Codex-плагин использует ограниченные gateway-инструменты; stdio-пример выше
-относится к Claude/repository-каналу.
+проект. `nacl-init` планирует и создаёт стек, ждёт health, загружает схему, устанавливает
+запиненный `neo4j-mcp`, создаёт launcher без секрета, объединяет
+`[mcp_servers.nacl_neo4j]` в доверенном проектном `.codex/config.toml` и
+фиксирует маршрут. Текущий
+Git/full-plugin канал совместимости также может использовать ограниченный пакетный gateway.
+Целевой официальный Skills-only канал запускает установленные скрипты `nacl-init`, а затем
+требует новую задачу для загрузки проектного MCP; публичный NaCl MCP и вторая Git-установка
+ему не нужны.
+
+```toml
+[mcp_servers.nacl_neo4j]
+command = "<абсолютный путь этой машины к найденному Node executable>"
+args = [
+  "<абсолютный путь этой машины к project NaCl launcher>",
+  "--binary",
+  "<абсолютный путь этой машины к проверенному neo4j-mcp binary>",
+]
+
+[mcp_servers.nacl_neo4j.env]
+NEO4J_URI = "bolt://127.0.0.1:<порт-проекта>"
+NEO4J_USERNAME = "neo4j"
+NEO4J_DATABASE = "neo4j"
+NEO4J_TELEMETRY = "false"
+```
+
+В TOML разрешены только несекретные параметры подключения. При запуске project
+launcher читает `NEO4J_PASSWORD` только из защищённого `graph-infra/.env` и
+проверяет binary вместе с install receipt. Сырой секрет запрещён в `command`,
+`args`, `env` и логах. Все три абсолютных пути генерируются на каждой машине и
+не должны указывать в developer checkout или plugin cache. Codex загружает
+проектный слой только после доверия каноническому корню. Если новая задача видит только глобальные MCP, проверьте
+канонический root/trust; на support-машине read-only диагностикой служит
+`codex mcp list --json`.
 
 ### VPS-подключение и авторизация
 
@@ -200,10 +233,10 @@ managed graph. Сервер сейчас является границей ав�
 проектов на нём. Каждый проект получает отдельный контейнер Neo4j 5 Community и независимые постоянные
 volumes. `project_scope` выбирает его маршрут и фиксирует provenance, но не выдаёт доступ и не является
 маркером авторизации `(:Project)` в общем графе.
-Будущий Streamable HTTP gateway должен сопоставить OAuth principal с server grant и отклонить cross-server routing.
-Публичное развёртывание и релиз остаются `NOT_RUN`.
+Опциональные remote create/connect scripts сохраняют существующую mTLS-границу доступа к серверу и
+отклоняют cross-server routing. Публичный Skills-only продукт не добавляет hosted Streamable HTTP или OAuth gateway.
 
 ## Что дальше
 
 - [Быстрый старт](../quickstart.ru.md) — инициализируйте первый проект.
-- [Опциональные инструменты](optional-tools.md) — Docmost и YouGile.
+- [Опциональные инструменты](optional-tools.md) — Docmost и GitHub Projects.

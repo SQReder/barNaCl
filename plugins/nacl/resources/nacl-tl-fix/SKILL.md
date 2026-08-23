@@ -55,8 +55,10 @@ model tier.
 - **Phase B — EXECUTE (Steps 6–8).** Runs inline in this skill (sonnet, the
   developer tier). This is the **honest-execution core**: capture baseline →
   RED-first regression test (itself delegated to a separate test-author sub-agent
-  at 6d) → apply fix → six-status determination → impact survey → report. This same
-  core is what `nacl-tl-dev-be/fe --continue`, `nacl-tl-reopened`, and
+  at 6d; infrastructure fixes take the verification-based Path C instead) →
+  apply fix → six-status determination → impact survey → report. This same
+  core is what `nacl-tl-dev --continue` (TECH), `nacl-tl-dev-be/fe --continue`,
+  `nacl-tl-reopened`, and
   `nacl-tl-hotfix` delegate into — they are thin wrappers over Phase B, not peers.
 
 ### Why this split
@@ -159,7 +161,9 @@ change ship without auditing consumers):
 - Six-status vocabulary: `PASS | BLOCKED | UNVERIFIED | NO_INFRA | RUNNER_BROKEN | REGRESSION`
 - Step 8 report header strings (see Step 8 table)
 - The authoritative `Status:` line
-- The regression-test seam block (`Tests > Regression test`, `Tests > RED→GREEN`)
+- The regression-test seam block (`Tests > Regression test`, `Tests > RED→GREEN`),
+  including the Path C value `verification: <path>` that orchestrators map to
+  `verify-GREEN:<path>` evidence
 
 **Downstream consumers:**
 - `nacl-tl-dev-be` (`--continue` delegates here)
@@ -859,9 +863,16 @@ UNWIND $affectedUcIds AS x
 RETURN d.id;
 ```
 
-Then bump `spec_version` on the changed UCs and stamp staleness on their
-dependent Tasks (so `nacl-tl-plan` re-plans them and the closure gate blocks until
-it does — identical mechanism to `nacl-sa-feature` step 3g):
+Then bump `spec_version` on the changed UCs and stamp their dependent Tasks —
+**by status**, because a fix and a feature do not leave the code in the same
+state. `nacl-sa-feature` changes spec while the code does not yet exist, so every
+one of its tasks is a re-planning unit. A fix changes spec AND code together and
+proves it GREEN before it returns, so the UC's already-shipped tasks are not
+re-planning units at all. Stamping them `stale` asks `nacl-tl-plan` for something
+it cannot do — re-planning is not applicable to shipped code, and its
+shipped-stale path HALTs asking for a delta carrier that a fix never has (the fix
+*was* the delta, and it already shipped). That is how a one-file fix comes to
+stamp a dozen done tasks, and how the closure gate ends up permanently red:
 
 ```cypher
 // mcp__neo4j__write-cypher
@@ -871,14 +882,34 @@ SET uc.spec_version = coalesce(uc.spec_version, 0) + 1, uc.updated_at = datetime
 WITH collect(uc) AS ucs
 UNWIND ucs AS uc
   OPTIONAL MATCH (uc)-[:GENERATES]->(t:Task)
-  SET t.review_status = 'stale', t.stale_reason = $reason,
+  // Shipped code and un-built code ask different questions of the same change.
+  WITH uc, t, coalesce(t.status, '') IN ['done', 'verified-pending'] AS shipped
+  SET t.review_status = CASE WHEN shipped THEN 'spec_drift' ELSE 'stale' END,
+      t.stale_reason = $reason,
       t.stale_since = datetime(), t.stale_origin = $origin
 ```
 
+| stamp | means | who closes it |
+|---|---|---|
+| `stale` (active tasks) | *this task must be regenerated from the new spec* | `nacl-tl-plan` — unchanged |
+| `spec_drift` (shipped tasks) | *shipped code, spec moved under it — does the code still satisfy it?* | a review verdict (Step 7.5b) |
+
+`spec_drift` is a question about code that already exists, so its answer is a
+judgement, not a regeneration. Step 7.5b records that judgement.
+
 > If this fix reverses an earlier decision, also write `(:Decision)-[:SUPERSEDES]->(:Decision)`
 > and set the old one's `status='superseded'` (see `nacl-sa-feature` step 6.2ter).
-> If the fix's own code change in Step 6 fully re-syncs a task (rare — usually
-> planning does), clear that task's flag at Step 7; otherwise leave it for `nacl-tl-plan`.
+
+These stamps are CLEARED later, in Phase B — **Step 7.5b** — and only once
+this fix's own code has been applied AND the status is GREEN, confirming the
+task's files now match the new `spec_version`. Do NOT clear them here in
+Phase A and do NOT touch `planned_from_version` here: at this point no code has
+been written yet, so the stamp is exactly what makes `nacl-tl-plan` (or the
+Step 7.5b self-sync path) re-plan the task, and what keeps the closure gate
+blocking until it does. Deferring the clear to Phase B is what closes the
+dangling-stale gap — a completed L2 fix must not exit with its own stamp still
+hanging (see the pfv-advance contract in `provenance-gap-closure.md`, TL-core
+references).
 
 **If the root cause is a missing or wrong domain-error branch** (the
 Project-Alpha class: restart returned 200 instead of `409 TASK_NOT_RESTARTABLE`
@@ -1137,11 +1168,25 @@ Trust the DB, not the exit code. Claims need evidence; exit codes are not eviden
     (see Step 7.1) and run it once. Record:
       - the exact failing-test set (file + test name) → "baseline_failures"
       - whether the runner started cleanly, collected tests, exited 0 or non-zero
-    If scripts.test is missing / runner is broken / suite empty after sanity
-    check, capture that as a flag and continue without baseline (status will
-    resolve to NO_INFRA or RUNNER_BROKEN at Step 7).
+    If scripts.test is missing BUT the fix targets an infrastructure TECH
+    task with a documented verification command (Path C trigger — see 6c),
+    run that verification command once instead and record its output as the
+    pre-fix baseline state.
+    Otherwise, if scripts.test is missing / runner is broken / suite empty
+    after sanity check, capture that as a flag and continue without baseline
+    (status will resolve to NO_INFRA or RUNNER_BROKEN at Step 7).
 
 6c  PICK PATH.
+      - **Zeroth anchor — infrastructure fixes take Path C.** If the
+        affected workspace has no scripts.test AND the fix addresses an
+        infrastructure TECH task that carries a documented verification
+        command — the task.md Verification section, or the "Verification
+        command" section of an existing committed
+        `.tl/tasks/<TASK_ID>/verification.md` record — the path is
+        **Path C** (verification-based; mirrors the nacl-tl-dev Workflow-B
+        semantics sanctioned in the verify-GREEN release). Only when
+        neither a test seam nor a verification command exists does the
+        status resolve to NO_INFRA.
       - **First anchor — brand-new files force Path A.** If ANY file the
         fix is about to add did not exist in the git tree before this fix
         (check via `git ls-files` or `git status` — untracked / newly-staged
@@ -1176,6 +1221,14 @@ Trust the DB, not the exit code. Claims need evidence; exit codes are not eviden
     stop and ask the user to refine Step 4. Do NOT proceed to apply the fix
     until the test is RED.
 
+    (Path C) NO REGRESSION TEST IS WRITTEN — 6d/6e are skipped. RED-first
+    is not achievable for configuration defects by nature; the sanctioned
+    analogue (per Workflow B) is the pre-fix baseline captured at 6b plus
+    an explicit written statement of the defect. Before 6f, append to the
+    task's verification record the defect being fixed (review issue IDs or
+    bug description) so the record shows WHAT was wrong before the re-run
+    shows it fixed.
+
 6f  APPLY THE FIX. Modify production code only.
       - L1: code matches existing spec.
       - L2/L3: code matches the spec updated in Step 5 (which already passed
@@ -1188,6 +1241,14 @@ Trust the DB, not the exit code. Claims need evidence; exit codes are not eviden
       - "postfix_failures" — full failing-test set after the fix
       - (Path A) whether the new regression test transitioned RED→GREEN
       - (Path B) which baseline_failures cleared (= "transitioned" set)
+    (Path C) RE-RUN THE VERIFICATION COMMAND from 6b instead. It must run
+    cleanly with all expected resources present — if expected resources are
+    missing, return to 6f. Then update the committed verification record
+    `.tl/tasks/<TASK_ID>/verification.md`: append a "Fix re-verification"
+    section with the date, the review issues / bug fixed, the 6b baseline
+    output, the post-fix output, and the resources re-confirmed. Commit the
+    record together with the fix. Record "verification_reran_cleanly" for
+    Step 7.
 
 6h  HAND OFF TO STEP 7 for status determination.
 ```
@@ -1212,7 +1273,7 @@ A GREEN regression test proves the **symptom** is gone, not that the **root caus
 
 Locate the workspace owning the changed files (the nearest `package.json` walking up from a changed file). Read its `scripts.test`. Run **exactly that command** at every test step (6b, 6e, 6g). Do NOT substitute another runner — do not invent `npx vitest`, `npx jest`, etc., even if `npm test` looks unfamiliar. The runner is whatever the workspace declares.
 
-If `scripts.test` is missing → the affected layer has no test infrastructure; status will resolve to `NO_INFRA`.
+If `scripts.test` is missing → check for the Path C trigger (6c zeroth anchor): an infrastructure TECH task with a documented verification command (task.md Verification section, or the "Verification command" section of an existing `.tl/tasks/<TASK_ID>/verification.md`). If present, the "runner" is that verification command (Path C). Only when neither exists does the affected layer have no verification infrastructure — status will resolve to `NO_INFRA`.
 
 #### 7.2 Sanity-check the runner if the suite reported zero tests
 
@@ -1232,12 +1293,15 @@ Compute from Step 6's recorded data:
 - **new_failures** = postfix_failures − baseline_failures (tests failing now that weren't before)
 - **transitioned** = baseline_failures − postfix_failures (tests that were failing, now pass)
 - **regression_test_red_to_green** = true iff Path A and the test written in 6d was RED at 6e and GREEN at 6g
+- **verification_reran_cleanly** = true iff Path C and the verification command at 6g ran cleanly with all expected resources present, and the verification record was updated and committed
 
 Apply these rules in order — first match wins:
 
 | # | Condition | Status | Step 8 header |
 |---|---|---|---|
-| 1 | `scripts.test` was missing (6b flagged NO_INFRA). | `NO_INFRA` | `FIX APPLIED — UNVERIFIED` |
+| 0 | Path C and `verification_reran_cleanly` is true. | `PASS` | `FIX COMPLETE` |
+| 0b | Path C and the verification command crashed or produced empty output at 6g. | `RUNNER_BROKEN` | `FIX APPLIED — UNVERIFIED` |
+| 1 | `scripts.test` was missing AND no verification command exists (6b flagged NO_INFRA; Path C trigger absent). | `NO_INFRA` | `FIX APPLIED — UNVERIFIED` |
 | 2 | Runner failed to start, exited non-zero before any test ran, or 7.2 confirmed misconfiguration. | `RUNNER_BROKEN` | `FIX APPLIED — UNVERIFIED` |
 | 3 | `new_failures` is non-empty (the fix introduced failures that didn't exist in baseline). | `REGRESSION` | `FIX INCOMPLETE` — return to 6f |
 | 4 | Path A and `regression_test_red_to_green` is false (the test we wrote against the bug is still RED — the fix didn't fix it). | `REGRESSION` | `FIX INCOMPLETE` — return to 6f |
@@ -1246,6 +1310,7 @@ Apply these rules in order — first match wins:
 | 7 | No test transitioned RED→GREEN (Path B, and no baseline_failures cleared). The fix was applied, the suite runs, but nothing in the suite gives evidence the fix did anything. | `UNVERIFIED` | `FIX APPLIED — UNVERIFIED` (no test exercises the change) |
 
 Notes:
+- Rules 0/0b are the only rules reachable from Path C (infrastructure verification). PASS here mirrors the Workflow-B semantics of the verify-GREEN release: the honest evidence is baseline → post-fix verification output in the committed record, not a RED→GREEN test. Downstream orchestrators derive `verify-GREEN:<record path>` from the report's `Regression test: verification: <path>` line.
 - Rule 5 is the "happy path" — applies in both Path A (the new regression test transitions RED→GREEN) and Path B (an existing baseline-failing test transitions).
 - Rule 6 (`BLOCKED`) is reachable from both paths: Path A when the new regression test transitions but unrelated baseline failures persist; Path B when an existing baseline-failing test transitions but unrelated baseline failures persist.
 - Rule 7 (`UNVERIFIED`) is only reachable from Path B and indicates the import-grep heuristic at 6c was a false positive — a test imports the file but doesn't actually cover the bug. Recommend invoking `/nacl-tl-regression-test` retroactively (it will fail-then-pass against the now-fixed code, which is weaker than RED-first but better than nothing).
@@ -1274,6 +1339,119 @@ Answer **every** item below explicitly in the Step 8 report. "Not applicable" is
 
 If any item in 1–4 cannot be answered with a concrete file path and a stated verification, the fix status downgrades to `UNVERIFIED` for the Step 8 report (the agent does not silently call PASS while neighbours are unexamined).
 
+#### 7.5b Clear staleness & advance provenance (conditional — L2/L3 self-sync)
+
+Runs only when Step 5 (Phase A) stamped dependent Tasks `stale` — i.e. an
+L2/L3 fix that bumped a UC `spec_version`. This is the step that closes the
+dangling-stale gap: a completed fix must not exit leaving its own stamp
+hanging for another session's Phase-4.5 `P-S6` / release-condition-#7 gate to
+trip over.
+
+**Gate on status first.** Only proceed when the Step 7.3 status is `PASS`
+(rule 0 or rule 5) — the fix's own code + file changes were applied and
+verification is green, so the affected tasks' files now match the new
+`spec_version`. For any non-green status (`BLOCKED` / `UNVERIFIED` /
+`NO_INFRA` / `RUNNER_BROKEN` / `REGRESSION`) do NOT clear any stamp — the code
+is not confirmed to match the spec; leave everything for `nacl-tl-plan`.
+
+Step 5 leaves two classes of flag behind, and they close differently.
+
+**Arm A — `stale` (active tasks): `$syncedTaskIds`** = the tasks this fix
+stamped `stale` in Step 5 whose files THIS fix's own change (Step 6) brought
+fully current with the new `spec_version`. For a typical L2 fix that edits the
+affected UC's BE and/or FE code, that is the stamped task(s) for the layer(s)
+this fix actually touched.
+
+For those tasks, advance provenance and clear the flags in **one** write — the
+exact mirror of the `nacl-tl-plan` Step 2.4 MERGE (advance
+`planned_from_version` to the source UC's `spec_version`, REMOVE the stale
+flags on the Task, and on the source UC once no flagged task remains). Clearing
+the flag WITHOUT advancing `planned_from_version` silences Signal 2 while
+Signal 1 (`spec_version > planned_from_version`) keeps firing forever — see
+the pfv-advance contract in `provenance-gap-closure.md` (TL-core references):
+
+```cypher
+// mcp__neo4j__write-cypher — ONLY for tasks whose files this fix made current
+// Params: $syncedTaskIds — Task ids fully re-synced by this fix's own change
+MATCH (uc:UseCase)-[:GENERATES]->(t:Task)
+WHERE t.id IN $syncedTaskIds
+SET t.planned_from_version = coalesce(uc.spec_version, 0)
+REMOVE t.review_status, t.stale_reason, t.stale_since, t.stale_origin
+WITH DISTINCT uc
+WHERE NOT EXISTS { (uc)-[:GENERATES]->(x:Task) WHERE coalesce(x.review_status, 'current') IN ['stale', 'spec_drift'] }
+REMOVE uc.review_status, uc.stale_reason, uc.stale_since, uc.stale_origin
+```
+
+**Arm B — `spec_drift` (shipped tasks): the review verdict.** Release condition
+#7 has always offered "or re-reviewing the flagged nodes" as a way out, but no
+skill could ever record that a node was reviewed and found correct — so the only
+exit was regeneration, even when the right answer was "nothing to do", and the
+flags accumulated forever.
+
+Phase A already traversed this UC's impact. Carry that work forward: for **every
+shipped task** the Step 5 stamp marked `spec_drift`, the diagnostician's fix-plan
+states one verdict. The list is bounded (a UC's shipped tasks, typically 6–12),
+and the judgement is exactly the one the gate is asking for:
+
+| verdict | meaning | action |
+|---|---|---|
+| `resynced` | this fix's own code brought it current | include in `$syncedTaskIds` (Arm A) |
+| `still-correct` | the spec moved, but the shipped code already satisfies it | Arm B write below |
+| `needs-rework` | the shipped code no longer satisfies the new spec | re-stamp `stale`; it is a genuine planning unit |
+
+`still-correct` closes the drift with the same provenance discipline as every
+other sanctioned clear — pfv advances in the same write — and additionally
+records *who* closed it, so the close is auditable against its `:Decision`
+rather than being an untraceable flag removal:
+
+```cypher
+// mcp__neo4j__write-cypher — ONLY for shipped tasks reviewed as still-correct
+// Params: $reviewedTaskIds — Task ids judged 'still-correct' against the new spec
+//         $decisionId      — the DEC-NNN this fix recorded in Step 5
+MATCH (uc:UseCase)-[:GENERATES]->(t:Task)
+WHERE t.id IN $reviewedTaskIds
+  AND coalesce(t.review_status, 'current') = 'spec_drift'
+SET t.planned_from_version = coalesce(uc.spec_version, 0),
+    t.reviewed_by = $decisionId,
+    t.reviewed_at = datetime()
+REMOVE t.review_status, t.stale_reason, t.stale_since, t.stale_origin
+WITH DISTINCT uc
+WHERE NOT EXISTS { (uc)-[:GENERATES]->(x:Task) WHERE coalesce(x.review_status, 'current') IN ['stale', 'spec_drift'] }
+REMOVE uc.review_status, uc.stale_reason, uc.stale_since, uc.stale_origin
+```
+
+This write never touches `status`, `commit`, or `verification_evidence` — a
+review verdict is not a re-opening, and shipped state stays shipped.
+
+For `needs-rework`, re-stamp the task so it becomes a real planning unit that
+`nacl-tl-plan` can carry, and name it in the Step 8 report:
+
+```cypher
+// mcp__neo4j__write-cypher — shipped code that the new spec invalidates
+// Params: $reworkTaskIds, $reason, $origin (same values Step 5 used)
+MATCH (t:Task) WHERE t.id IN $reworkTaskIds
+SET t.review_status = 'stale', t.stale_reason = $reason,
+    t.stale_since = datetime(), t.stale_origin = $origin
+```
+
+**Partial fix.** For any task stamped `stale` in Step 5 that this fix did NOT
+fully re-sync (the fix touched only one layer, or deliberately deferred
+regeneration), leave its `review_status` and `planned_from_version` untouched
+and record it in the Step 8 report as `requires /nacl:tl-plan --feature <FR>`.
+The un-advanced pfv is exactly what keeps Signal 1 pointing at the task until
+planning regenerates it.
+
+**No silent third path.** Every task Step 5 stamped must leave this step in
+exactly one of the states above — cleared (Arm A / Arm B), re-stamped
+`needs-rework`, or explicitly deferred. A `spec_drift` task that receives no
+verdict is a defect in the fix-plan, not a default: report it as
+`spec_drift unreviewed` so it is visible rather than silently accruing.
+
+**Graph unreachable.** If Neo4j is not reachable here, do not fail the fix:
+print `pfv advancement deferred — graph unavailable; run nacl-tl-plan to
+close` and leave the stamps for `nacl-tl-plan` (mirror of `nacl-tl-reconcile`
+Step 3.4b).
+
 #### 7.6 Update `.tl/changelog`
 
 ```markdown
@@ -1285,10 +1463,11 @@ If any item in 1–4 cannot be answered with a concrete file path and a stated v
 - **Root cause:** [what was wrong]
 - **Affected UC:** UC-### (or "infrastructure")
 - **Decision:** DEC-NNN — [title] (L2/L3 only; the graph-native "why" — `(:Decision)-[:JUSTIFIES]->(:UseCase)`); "none (L0/L1)" otherwise
-- **Stale (to re-plan):** [N tasks stamped review_status='stale' → `/nacl-tl-plan` clears] or "none"
+- **Stale:** [self-synced by this fix, cleared at Step 7.5b (pfv advanced): <task-ids>] and/or [deferred → `/nacl-tl-plan --feature <FR>` clears: <task-ids>]; or "none"
+- **Spec-drift verdicts:** [still-correct, closed with pfv advanced: <task-ids>] and/or [needs-rework, re-stamped stale: <task-ids>] and/or [unreviewed — fix-plan gap: <task-ids>]; or "none (no shipped tasks on the affected UCs)"
 - **Docs updated:** [list] or "none (L0/L1)"
 - **Code changed:** [file list]
-- **Tests:** [new test path if Path A] or "existing test transitioned: [path]" or "none (status BLOCKED/UNVERIFIED/NO_INFRA)"
+- **Tests:** [new test path if Path A] or "existing test transitioned: [path]" or "verification record updated: [path] (Path C)" or "none (status BLOCKED/UNVERIFIED/NO_INFRA)"
 - **Pre-existing failures (baseline-confirmed unrelated):** [list, only if BLOCKED]
 - **Invocation source:** review   ← include this line ONLY when --from-review was passed; omit otherwise
 ```
@@ -1337,11 +1516,11 @@ Changes applied:
    "Applied 13 pending migrations to test DB"]
 
 Tests:
-  Runner:           [exact scripts.test command actually run, or "none — NO_INFRA"]
-  Baseline (6b):    [N tests collected, K failing] or "skipped (NO_INFRA / RUNNER_BROKEN)"
-  Regression test:  [path of new test (Path A) | "covered by existing test: [path]" (Path B) | "none — UNVERIFIED" | "n/a — NO_INFRA"]
-  RED→GREEN:        [✓ confirmed at 6e and 6g (Path A) | ✓ existing test transitioned (Path B) | ✗ no transition observed (UNVERIFIED) | n/a]
-  Postfix (6g):     [N tests collected, K failing] or "skipped"
+  Runner:           [exact scripts.test command actually run | exact verification command (Path C) | "none — NO_INFRA"]
+  Baseline (6b):    [N tests collected, K failing] or [pre-fix verification state (Path C)] or "skipped (NO_INFRA / RUNNER_BROKEN)"
+  Regression test:  [path of new test (Path A) | "covered by existing test: [path]" (Path B) | "verification: <repo-relative path>" (Path C — the updated committed verification record) | "none — UNVERIFIED" | "n/a — NO_INFRA"]
+  RED→GREEN:        [✓ confirmed at 6e and 6g (Path A) | ✓ existing test transitioned (Path B) | ✓ verification re-ran cleanly, record updated (Path C) | ✗ no transition observed (UNVERIFIED) | n/a]
+  Postfix (6g):     [N tests collected, K failing] or [post-fix verification state (Path C)] or "skipped"
   New failures:     [list — only if REGRESSION; otherwise "none"]
   Pre-existing failures (baseline-confirmed unrelated):
                     [list — only if BLOCKED; otherwise "none"]

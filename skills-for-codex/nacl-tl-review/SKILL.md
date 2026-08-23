@@ -102,6 +102,11 @@ exception under the W4 schema):
 - `UseCase.has_ui = false` — no Form attached.
 - `UseCase.entrypoint_type IN ['deep-link-only', 'embed-only']` —
   invitation links, embed-only access.
+- A `HAS_SCREEN` screen with `formless = true` — renders no Form by
+  spec (splash / 404 / landing); self-justifying (no signed exception),
+  the `nav_actions_consumer_check` query excludes it. Condition 2 still
+  applies against the screen route (`route='/'` → direct entry counts).
+  Record `nav-actions-EXEMPT:<uc-id>:formless`.
 
 Run the consumer query scoped to the affected UCs:
 
@@ -147,17 +152,23 @@ this gate. There is no fallback branch, no per-project opt-out, and no
 inline operator-prompt override. The only override path is a signed
 exception under the schema defined by W4.
 
-Commands, in this order, all on the wave-tip commit:
+Resolve the repo-wide command triple (lint / typecheck / test) per stage,
+then run all three on the wave-tip commit, in this order:
 
-```text
-pnpm -r lint
-pnpm -r typecheck
-pnpm -r test
-```
+1. `config.yaml` → `repo_checks.lint` / `repo_checks.typecheck` /
+   `repo_checks.test` — used verbatim when present.
+2. Otherwise autodetect from the repository root: the `packageManager`
+   field of the root `package.json`, else the lockfile —
+   `pnpm-lock.yaml` → `pnpm -r <stage>`; `package-lock.json` →
+   `npm run <stage> --workspaces`; `yarn.lock` →
+   `yarn workspaces run <stage>`. Never add `--if-present` or any flag
+   that turns a missing script into silent success.
+3. Neither source resolves → the triple is unrunnable (see Outcomes).
 
-The commands are literal. Do not substitute `npm`, do not drop `-r`, do not
-skip a stage because a workspace lacks the script. A missing script counts
-as `unrunnable`, not as `pass`.
+Once resolved, the commands are literal. Do not swap in a different runner
+mid-review, do not drop the workspace-recursive flag, do not skip a stage
+because a workspace lacks the script. A missing script counts as
+`unrunnable`, not as `pass`.
 
 Outcomes:
 
@@ -169,8 +180,9 @@ Outcomes:
   `scripts.test`, or runner crash before any check completes) — report
   `Status: BLOCKED` with workflow detail `repo-checks-UNRUN`. VERIFIED is
   refused.
-- The toolchain is unrunnable on this workspace (no `pnpm` available, no
-  workspace root, no `pnpm-workspace.yaml`) — report `Status: BLOCKED` with
+- The toolchain is unrunnable on this workspace (resolved package manager
+  not installed, no workspace root, no resolvable command source per the
+  priority chain) — report `Status: BLOCKED` with
   workflow detail `repo-checks-UNRUNNABLE`. VERIFIED is refused.
 
 **VERIFIED refused if repo checks are red/unrun on wave-tip — override
@@ -196,6 +208,15 @@ mirror at `nacl-tl-core/references/config-schema.md`).
   changed files for `TODO`, `FIXME`, `STUB`, `MOCK`, and `HACK`.
 - Review TDD evidence, test output, acceptance criteria, API contracts,
   persistence, security, error handling, and test author independence.
+  The test-author-independence flag is non-blocking: it must appear in the
+  review artifact (with the retroactive-regression-test recommendation) but
+  does not change the workflow status or forbid approval — enforcement lives
+  in downstream ship/deliver gates. On a single-identity repository (every
+  commit shares one author identity, the normal agent-driven case) the git
+  overlap metric is uninformative; record it as such and verify the
+  structural seam instead (the regression test was authored through the
+  separate test-author sub-agent, per the dev result file). Missing seam
+  evidence on a single-identity repo is the MAJOR finding.
 - A review approval is not verification of runtime behavior. Missing test
   output, missing result files, or missing task specs blocks or downgrades the
   review.

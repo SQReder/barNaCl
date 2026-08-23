@@ -222,8 +222,11 @@ MATCH (t:Task)-[:IN_WAVE]->(w:Wave)
 RETURN w.number AS wave,
        count(t) AS total,
        count(CASE WHEN t.status = 'done' THEN 1 END) AS done,
+       count(CASE WHEN t.status = 'approved' THEN 1 END) AS approved,
+       count(CASE WHEN t.status = 'ready_for_review' THEN 1 END) AS ready_for_review,
        count(CASE WHEN t.status = 'in_progress' THEN 1 END) AS in_progress,
-       count(CASE WHEN t.status IN ['todo', 'pending'] THEN 1 END) AS pending,
+       count(CASE WHEN t.status = 'pending' THEN 1 END) AS pending,
+       count(CASE WHEN NOT t.status IN ['done', 'approved', 'ready_for_review', 'in_progress', 'pending'] THEN 1 END) AS off_vocabulary,
        CASE WHEN count(t) > 0
          THEN round(100.0 * count(CASE WHEN t.status = 'done' THEN 1 END) / count(t))
          ELSE 0 END AS progress_pct
@@ -289,37 +292,37 @@ Approve and start autonomous execution? [yes/no]
 
 > Tip: use `--yes` to skip this gate and start immediately.
 
-### Step 0.5: YouGile Integration (if configured)
+### Step 0.5: GitHub Projects Integration (if configured)
 
-If `config.yaml -> yougile` is configured:
+If `config.yaml -> github` is configured:
 
 #### Configuration Resolution
 
 | Data | Source priority |
 |------|---------------|
-| YouGile columns | config.yaml -> yougile.columns.in_work / dev_done / reopened |
+| GitHub statuses | config.yaml -> github.status.in_work / dev_done / reopened |
 | Module test commands | config.yaml -> modules.[name].test_cmd (fallback: `npm test`) |
 | Module build commands | config.yaml -> modules.[name].build_cmd (fallback: `npm run build`) |
 
-If config.yaml missing -> skip YouGile moves, use default build/test commands.
+If config.yaml missing -> skip GitHub Projects moves, use default build/test commands.
 
 **On start (after approval):**
-- For each task being executed, move to InWork column:
+- For each task being executed, set issue status to InWork:
   ```
-  update_task(taskId, columnId: config.yougile.columns.in_work)
+  tracker.set_status(<issue>, config.github.status.in_work)
   ```
 
 **On task completion (each UC/TECH):**
-- Move to DevDone column:
+- Set issue status to DevDone:
   ```
-  update_task(taskId, columnId: config.yougile.columns.dev_done)
+  tracker.set_status(<issue>, config.github.status.dev_done)
   ```
-- Post brief summary to task chat
+- Post brief summary to the issue thread
 
 **On task failure (after 3 retries):**
-- Move to Reopened column with failure details
+- Set issue status to Reopened with failure details
 
-If YouGile NOT configured -> skip all column movements, just report locally.
+If GitHub Projects NOT configured -> skip all status movements, just report locally.
 
 After confirmation, execute ALL subsequent phases autonomously without further user interaction.
 
@@ -389,8 +392,12 @@ Your job:
       - Read the `Regression test:` line from /nacl:tl-dev's six-status report.
         Compose $evidence:
           - PASS + parseable path → 'test-GREEN:<path>'
+          - PASS + `verification: <path>` (Workflow-B infrastructure PASS —
+            path of the committed verification record,
+            e.g. `.tl/tasks/TECH-013/verification.md`) → 'verify-GREEN:<path>'
           - PASS + missing/unparseable `Regression test:` → HALT
-            ("FULL HALTED — UNVERIFIED (TECH-###: PASS without Regression test path)")
+            ("FULL HALTED — UNVERIFIED (TECH-###: PASS without Regression test
+            path or verification record)")
           (The NO-TEST flag that previously emitted 'no-test'
           evidence was REMOVED in W4-blocking-release. The literal
           token is scrubbed from this skill's prose. Bulk-bypass
@@ -1223,4 +1230,4 @@ If graph state and `status.json` diverge:
 | `.tl/status.json` | Read+Write | Dual-write target (secondary to graph) |
 | `.tl/changelog.md` | Read | History (for final report) |
 | `.tl/stub-registry.json` | Read | Stub counts (for final report) |
-| `config.yaml` | Read | YouGile columns, build/test commands |
+| `config.yaml` | Read | GitHub statuses, build/test commands |

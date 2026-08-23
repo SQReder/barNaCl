@@ -650,8 +650,8 @@ Emit the same `GOAL_PROOF` envelope as today, with `reopened_count: $count`, `tr
 - [ ] **Step 5: Run the check in both states**
 
 ```bash
-sh nacl-goal/checks/reopened-drain.sh                    # no config.yaml here
-sh nacl-goal/checks/reopened-drain.sh --board=999
+bash nacl-goal/checks/reopened-drain.sh                    # no config.yaml here
+bash nacl-goal/checks/reopened-drain.sh --board=999
 ```
 
 Expected: exits 0 in both cases; with no config present it reports `tracker_api_reachable: false` and `result: GOAL_NOT_OK`. It must never exit non-zero — the goal evaluator treats a crash as a broken check, not as a failed goal.

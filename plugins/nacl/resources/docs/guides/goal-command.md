@@ -16,7 +16,7 @@ Key properties:
 - `◎ /goal active` indicator shows elapsed time. `/goal clear` ends the loop.
 - Requires workspace trust (uses the hooks system).
 - **No native hard cost cap.** Budget clauses inside the condition are soft — they work only if the primary session prints budget state into the transcript every turn and the evaluator respects the instruction.
-- **The evaluator does not run tools.** It cannot execute Cypher, read `.tl/status.json`, call YouGile, or grep any file. It only reads what the primary session has written into the transcript.
+- **The evaluator does not run tools.** It cannot execute Cypher, read `.tl/status.json`, call GitHub, or grep any file. It only reads what the primary session has written into the transcript.
 - `/goal` starts a turn immediately on invocation. There is no built-in preview or confirm mode.
 
 ## What `/nacl-goal` adds
@@ -39,7 +39,7 @@ Skills:
 
 - `nacl-tl-full` — walking Wave N to N+1
 - `nacl-tl-conductor` — running a task batch from backlog
-- `nacl-tl-reopened` — draining QA failures from the Reopened column
+- `nacl-tl-reopened` — draining QA failures from the Reopened status
 - `nacl-sa-validate` — re-running validators until green
 - `nacl-tl-fix` — resolving a specific bug (non-L0/L1)
 - `nacl-tl-stubs` — cleaning up module stubs
@@ -112,7 +112,7 @@ Tier S. Re-runs the NaCl validator suite (L1–L13 — L10–L13 are opt-in laye
 
 ### `reopened-drain`
 
-Tier M. Drains all items from the Reopened column of the current project board. Routes each item to `nacl-tl-fix`. Refuses any item tagged emergency or hotfix. Check script: `nacl-goal/checks/reopened-drain.sh`.
+Tier M. Drains all items from the Reopened status of the current project board. Routes each item to `nacl-tl-fix`. Refuses any item tagged emergency or hotfix. Check script: `nacl-goal/checks/reopened-drain.sh`.
 
 ## The autonomous orchestrators — `intake` (2.10.1) and `conduct` (2.18.0)
 
@@ -255,7 +255,7 @@ In 2.10.0 this prints a warning and exits without issuing `/goal`. Full executio
 /nacl-goal reopened-drain --start
 ```
 
-Tier M. Drains the Reopened column. Items tagged emergency trigger `REFUSE_HOTFIX_JUDGMENT` before any `/goal` is issued. On clean start, the condition instructs the session to drain items one at a time via `nacl-tl-fix`, checking the board state each turn via `nacl-goal/checks/reopened-drain.sh`.
+Tier M. Drains the Reopened status. Items tagged emergency trigger `REFUSE_HOTFIX_JUDGMENT` before any `/goal` is issued. On clean start, the condition instructs the session to drain items one at a time via `nacl-tl-fix`, checking the board state each turn via `nacl-goal/checks/reopened-drain.sh`.
 
 ---
 

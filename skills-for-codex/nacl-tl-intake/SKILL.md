@@ -12,7 +12,9 @@ description: |
 Read `../nacl-tl-core/SKILL.md` and `../nacl-tl-core/references/tl-codex-contract.md` before executing this workflow.
 
 Intake classifies and proposes work. It should stop for confirmation before
-creating graph or task-tracker artifacts.
+creating graph or task-tracker artifacts. For NaCl projects the tracker is
+GitHub Issues + Projects v2; see
+`../nacl-tl-core/references/tracker-protocol.md`.
 
 ## Workflow
 

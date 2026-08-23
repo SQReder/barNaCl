@@ -155,3 +155,58 @@ WHERE NOT EXISTS { MATCH (brq)-[:CONSTRAINS]->() }
   AND NOT EXISTS { MATCH (brq)-[:AFFECTS]->() }
   AND NOT EXISTS { MATCH (brq)-[:APPLIES_AT_STEP]->() }
 RETURN brq.id AS id, brq.name AS name, 'rule has no traceability links' AS issue;
+
+
+// ---------------------------------------------------------------------------
+// Query: val_schema_conformance_relationships
+// Description: Relationships whose endpoint labels do not match their
+//              declaration in docs/graph-schema.md (undeclared types are the
+//              next query's job). Any returned row is a defect:
+//              a writer and a reader using different words for the same fact
+//              fails OPEN (fewer rows, empty enrichment), never loudly —
+//              this query is the loud part. Keep the declared list in sync
+//              with docs/graph-schema.md (the vocabulary owner).
+// ---------------------------------------------------------------------------
+WITH [
+  // [type, from-label, to-label] — TL layer
+  ['IN_WAVE',        'Task',      'Wave'],
+  ['DEPENDS_ON',     'Task',      'Task'],
+  ['DEPENDS_ON',     'UseCase',   'UseCase'],
+  ['DEPENDS_ON',     'Module',    'Module'],
+  ['IMPLEMENTS',     'Task',      'APIEndpoint'],
+  ['IMPLEMENTS',     'FeatureRequest', 'Decision'],
+  ['GENERATES',      'UseCase',   'Task'],
+  ['VERIFIED_BY',    'Slice',     'Task'],
+  ['ASSESSES',       'Premortem', 'Task'],
+  ['ASSESSES',       'Premortem', 'UseCase'],
+  ['FOUND',          'Premortem', 'Risk'],
+  ['THREATENS',      'Risk',      'Task'],
+  ['THREATENS',      'Risk',      'DomainEntity'],
+  ['THREATENS',      'Risk',      'APIEndpoint'],
+  ['MITIGATED_BY',   'Risk',      'Task']
+] AS declared
+MATCH (a)-[r]->(b)
+WHERE type(r) IN [d IN declared | d[0]]
+  AND NOT any(d IN declared WHERE d[0] = type(r)
+              AND d[1] IN labels(a) AND d[2] IN labels(b))
+RETURN type(r) AS rel_type, labels(a) AS from_labels, labels(b) AS to_labels,
+       count(*) AS violations
+ORDER BY violations DESC;
+
+
+// ---------------------------------------------------------------------------
+// Query: val_schema_conformance_undeclared_tl_edges
+// Description: Relationship types touching Task/Wave nodes that the schema
+//              does not declare (e.g. project-local synonyms like
+//              PART_OF_WAVE or reversed CONTAINS_TASK). Undeclared synonyms
+//              accumulate silently — queries that traverse the declared type
+//              simply return fewer rows.
+// ---------------------------------------------------------------------------
+MATCH (a)-[r]->(b)
+WHERE ('Task' IN labels(a) OR 'Task' IN labels(b)
+       OR 'Wave' IN labels(a) OR 'Wave' IN labels(b))
+  AND NOT type(r) IN ['IN_WAVE', 'DEPENDS_ON', 'IMPLEMENTS', 'GENERATES',
+                      'VERIFIED_BY', 'ASSESSES', 'THREATENS', 'MITIGATED_BY']
+RETURN type(r) AS undeclared_rel_type, labels(a) AS from_labels,
+       labels(b) AS to_labels, count(*) AS occurrences
+ORDER BY occurrences DESC;

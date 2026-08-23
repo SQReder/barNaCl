@@ -19,7 +19,7 @@
     {
       "workflow": "nacl-goal",
       "packagedSha256": "d6d6098141aef46f31af11af096efed839104a63f35c68455eda1dace50ad7a4",
-      "codexRootSha256": "e546e89350a7aeac2a8635755ffba7db6670901e8d3a4006185b5e686b64c223",
+      "codexRootSha256": "6caa9511a850d33dd21c214476a6624bd4132cfad6e7ce8bd8d47665ada6c9c6",
       "reason": "Keeps goal compatibility as cache-contained references without project-cwd commands."
     },
     {
@@ -61,7 +61,7 @@
     {
       "workflow": "nacl-sa-validate",
       "packagedSha256": "00da4073a99157f16fb69d8a0e8c4f719aa01fab858275878008d679dba27417",
-      "codexRootSha256": "1026ea749c584207d13b515994e07fc3ac4476219542f29306df85d21cde2a21",
+      "codexRootSha256": "2599c640300437531638183869b6d72440a5b4a8f94123a7c4f86fb859c8f2b6",
       "reason": "Loads goal proof as an internal reference instead of an active package-relative command."
     },
     {
@@ -78,20 +78,20 @@
     },
     {
       "workflow": "nacl-tl-fix",
-      "packagedSha256": "cdfaf4d2f781fc7e2b41c14e0726d0b7c5d9480b9a2a78ea0589b49c085014d9",
-      "codexRootSha256": "f038d06a494da5df208d4258b09002d9abcb8c80515e760f836767af9883c511",
+      "packagedSha256": "3553ef37876ddb00296c170efe3c9371bd4144e2fe63663d720aaebb53ee613c",
+      "codexRootSha256": "041a5895dd6a7015dd628ed338e6f95972d52b1e1fd95d9845832ba9e4182764",
       "reason": "Uses an internal goal reference and replaces inline graph triage with an explicit capability gap."
     },
     {
       "workflow": "nacl-tl-full",
       "packagedSha256": "203cdc6bc52a1ff63b069afdc877d092a2b53f95719e06994c9a8ab9c7e1b3ca",
-      "codexRootSha256": "34fa4564cdff340ca3b6dc7a175354b9d8e3b99ccd317fad56e557dabc701391",
+      "codexRootSha256": "0af25fcabf6c30312b6c269b42bbd3c8bdd55517ea9b74ff532fec8582754959",
       "reason": "Uses exact MCP Task lease and evidence operations without project-cwd package commands."
     },
     {
       "workflow": "nacl-tl-intake",
       "packagedSha256": "70c0ed0c2b932def2a082345cadc136a2a1423b7325fcc61805770816f2c120f",
-      "codexRootSha256": "6d1551b3562710c71b4c034605ce65cd41b16135a71cff2eab8145591872341f",
+      "codexRootSha256": "857cf07065e22f63a686d00193944a2a97b6434787f52e776e2e578f63870405",
       "reason": "Keeps the package intake scorer self-contained."
     },
     {
@@ -102,20 +102,20 @@
     },
     {
       "workflow": "nacl-tl-plan",
-      "packagedSha256": "8fac0bfc69f687535d05095b007ffbf8ae04023da7d74c054408df5c9e52dfcb",
-      "codexRootSha256": "3f4c3bd688a6eb838f3d526d3b6056c16b263d7becb1d8a34e7b8d5de5ff513f",
+      "packagedSha256": "8182f99a9bebf8e6fcbe13b5613278d7fa3f77b7630c2d1ac6f8e10ceded8d97",
+      "codexRootSha256": "f5d2cc0e2948834d7d01495fe992ce9217143106bce7e980ca3635eb5d3439e2",
       "reason": "Replaces inline relationship discovery with an honest named-query capability gap."
     },
     {
       "workflow": "nacl-tl-reopened",
       "packagedSha256": "7a0b03b3ceeb127eb80d51559e1d1f44c684ba951f06c6240c9974405edd24c5",
-      "codexRootSha256": "ef90475637e0f647618de22cb9755a4d0ee74fdc4bd7bc615cc0d8f35e52d6d8",
+      "codexRootSha256": "fb58f750b4582c7b0cf72aa303d5026e0630b41f414bde6a19ac922c0bfd235f",
       "reason": "Loads reopened-drain proof as an internal reference instead of a project-cwd command."
     },
     {
       "workflow": "nacl-tl-review",
-      "packagedSha256": "c3bafec1c2c94902c981c140fb1ed825e7460cca90ae7ed18bac1a029a432f38",
-      "codexRootSha256": "00e9d2a617cfc8c4c7921222079c849b93739883788ee5b68547b1dd4d7fc4be",
+      "packagedSha256": "57aed632a82a616be67b070d98b20b57352475993b3f9991c475c22e423c28f4",
+      "codexRootSha256": "4c331aeefd2eb085b943a3019e1aae84fcc4d1aa7d7e9bb3ae0f3b3ebd99145a",
       "reason": "Uses package-local deterministic review commands and evidence classification."
     },
     {

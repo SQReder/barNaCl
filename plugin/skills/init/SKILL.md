@@ -50,7 +50,7 @@ Rules not in CLAUDE.md are rules that don't exist.
 
 **This skill produces TWO artifacts. Both are mandatory:**
 1. **CLAUDE.md** — project rules, skill routing, bug fix protocol
-2. **config.yaml** — project configuration (git, VPS, modules, YouGile, Docmost, deploy)
+2. **config.yaml** — project configuration (git, VPS, modules, GitHub Projects, Docmost, deploy)
 
 **Even if CLAUDE.md needs no changes, config.yaml must still be checked/created.**
 
@@ -292,6 +292,48 @@ exists, so user-tuned values are never overwritten (same rule as Step 2b
 
 Record: `intake scoring defaults added to config.yaml`.
 
+#### Migration check H — missing `validation:` budget block in `config.yaml`
+
+```bash
+# Does config.yaml exist and lack the validation: section?
+[ -f config.yaml ] && ! grep -q '^validation:' config.yaml 2>/dev/null
+```
+
+If true, append the spec-drift budget with the built-in defaults (read by
+`nacl-sa-validate` L8.1b and release condition #7b). Append at the end of the
+file, preserving all existing content and comments:
+
+```bash
+python3 - config.yaml <<'EOF'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+block = """
+# Validation budgets
+# spec_drift_budget bounds the backlog of SHIPPED tasks whose spec moved under
+# them (review_status='spec_drift'). Each needs a review verdict, not a re-plan
+# — nacl-tl-fix Step 7.5b Arm B. Within budget the L8.1b finding is a WARNING
+# and a release may proceed; past EITHER bound it becomes CRITICAL and blocks
+# with `spec-drift-backlog`. The point is that the backlog drains or escalates:
+# an unbounded one goes permanently red and gets skipped, which is the failure
+# this budget exists to prevent.
+validation:
+  spec_drift_budget:
+    max_count: 25             # total spec_drift nodes tolerated before CRITICAL
+    max_age_days: 14          # any single item older than this -> CRITICAL
+"""
+if not text.endswith("\n"):
+    text += "\n"
+open(path, 'w').write(text + block)
+EOF
+```
+
+Add-only, same rule as check G: an existing `validation:` section is never
+overwritten. Skills fall back to these same defaults when the key is absent —
+a missing budget is never read as "unlimited".
+
+Record: `spec-drift budget defaults added to config.yaml`.
+
 ---
 
 #### Migration summary output
@@ -370,6 +412,7 @@ IF config.yaml DOES NOT EXIST:
 | Project name & stack | CLAUDE.md, package.json |
 | Module paths | Subdirectories with package.json (frontend/, backend/, etc.) |
 | Build/test commands | package.json → scripts.build, scripts.test in each module |
+| Repo-wide check commands (`repo_checks.*`) | Root package.json `packageManager` field, else lockfile (`pnpm-lock.yaml` / `package-lock.json` / `yarn.lock`) → seed the lint/typecheck/test triple for the detected manager; leave commented placeholders when no manager is detectable |
 | Git strategy | Branch history: if `feature/*` branches exist → `"feature-branch"`, else → `"direct"` |
 | Git main branch | `git symbolic-ref refs/remotes/origin/HEAD` or default `"main"` |
 | Git branch prefix | Default `"feature/"` |
@@ -380,7 +423,7 @@ IF config.yaml DOES NOT EXIST:
 | Health endpoint | grep for "/health" or "/api/health" in backend routes |
 | Docmost space IDs | docs/.docmost-sync.json → spaceId, rootPageId |
 | Docmost API URL | .mcp.json or env vars |
-| YouGile config | .mcp.json → yougile server env |
+| GitHub Projects config | `gh auth status`, `gh repo view` (see GitHub Projects Board Setup below) |
 | Ports | package.json scripts, .env.example, docker-compose*.yml |
 | Credentials | .env.example (field names only, not values — leave empty with comment) |
 | PM2 config | deploy/ecosystem.config.* files |
@@ -389,78 +432,141 @@ IF config.yaml DOES NOT EXIST:
 
 **Fill what can be detected, leave placeholders for the rest.** Every empty field should have a comment explaining what it needs.
 
-#### YouGile Board Setup
+#### GitHub Projects Board Setup
 
-**First check:** Is YouGile already configured?
+**First check:** Is GitHub Projects already configured?
 ```
-IF config.yaml EXISTS AND yougile.board_id is NOT empty:
-  → Report: "YouGile already configured (board: [id]). Skipping setup."
+IF config.yaml EXISTS AND github.project_id is NOT empty:
+  → Report: "GitHub Projects already configured (project #[project_number]). Skipping setup."
   → Skip to Step 3.
 
-IF config.yaml EXISTS AND yougile section is empty/missing:
-  → Ask: "Do you want to set up YouGile task tracking?"
+IF config.yaml EXISTS AND github section is empty/missing:
+  → Ask: "Do you want to set up GitHub Projects task tracking?"
 
 IF config.yaml was just created (new):
-  → Ask: "Do you want to set up YouGile task tracking?"
+  → Ask: "Do you want to set up GitHub Projects task tracking?"
 ```
 
-If no → leave yougile section empty in config.yaml. Skip to Step 3.
+If no → leave `github` section empty in config.yaml. Skip to Step 3.
 
-If yes → follow this sequence:
+If yes → follow this sequence. `gh` handles authentication, project/field/label
+creation directly — no separate credential or setup tool is needed, and NaCl
+stores no tracker token.
 
-**Step A: Get API key**
-
-Check if YouGile MCP is already configured globally:
-```bash
-grep -r "YOUGILE_API_KEY" ~/.claude.json 2>/dev/null
-```
-If found → extract the key. If not → ask the user:
-```
-"Provide your YouGile API key (Settings → API in YouGile):"
-```
-
-**Step B: List projects — let user pick**
-
-Run:
-```bash
-curl -s -H "Authorization: Bearer $YOUGILE_API_KEY" \
-  https://yougile.com/api-v2/projects | \
-  python3 -c "import sys,json; [print(f'{p[\"id\"]}  {p[\"title\"]}') for p in json.loads(sys.stdin.read()).get('content',[])]"
-```
-
-Present the list to user:
-```
-Your YouGile projects:
-  1. f775a373-...  Project Alpha
-  2. a1b2c3d4-...  Project Beta
-
-Which project? (number or ID)
-If the project doesn't exist yet:
-  → Go to YouGile, create a new project, then tell me.
-```
-
-The user either picks an existing project or creates one in YouGile and comes back with the ID.
-
-**Step C: Run setup script**
+**Step A: Check gh authentication and scope**
 
 ```bash
-YOUGILE_API_KEY="$KEY" \
-node "$(cd -P "$HOME/.claude/skills/yougile-setup" 2>/dev/null && pwd)/dist/index.js" \
-  --project-name "$PROJECT_NAME" \
-  --project-id "$PROJECT_ID" \
-  --modules "$MODULES" \
-  --config-path ./config.yaml
+gh auth status
 ```
+The token must include the `project` scope. If it does not, tell the user:
+"Run `gh auth refresh -s project`, then re-run /nacl:init."
+Do not attempt the refresh yourself — it is interactive.
 
-**Step D: Present result**
+**Step B: Resolve the repository**
 
-Parse JSON output. Report:
-- Board created: name + ID
-- 9 columns created with IDs
-- 3 stickers created (Type, Module, Source)
-- config.yaml updated with all IDs
+```bash
+gh repo view --json nameWithOwner --jq .nameWithOwner
+```
+This becomes `github.repo`. The owner segment (before the `/`) becomes
+`github.owner`.
 
-If any errors → show them, suggest manual fix.
+**Step C: List projects — let the user pick or create**
+
+```bash
+gh project list --owner "$OWNER" --format json \
+  --jq '.projects[] | "\(.number)  \(.title)"'
+```
+Present the list. If the user wants a new board:
+```bash
+gh project create --owner "$OWNER" --title "$PROJECT_NAME" --format json
+```
+Either command's JSON output carries the project `id` (`PVT_...`) and
+`number` of the chosen/created project.
+
+**Step D: Ensure the Status field has the nine NaCl stages mapped**
+
+```bash
+gh project field-list "$NUMBER" --owner "$OWNER" --format json
+```
+This is the query that always produces the payload Step E harvests from —
+run it again (same command) whenever this Step D changes the field, so the
+harvest never reads a payload that predates the change. There are two
+branches:
+
+*Branch 1 — no single-select field named `Status` exists yet.* Create one
+with exactly the nine NaCl option names:
+```bash
+gh project field-create "$NUMBER" --owner "$OWNER" --name "Status" \
+  --data-type SINGLE_SELECT \
+  --single-select-options "UserRequests,Backlog,InWork,DevDone,ReadyToTest,Testing,ToRelease,Reopened,Done"
+```
+Then re-run the `gh project field-list` command above — this second call is
+required, not optional: `field-create`'s own output is not read for ids,
+because its JSON shape has not been observed against a live board and must
+not be guessed. The re-queried payload is the one that contains the new
+field and its nine freshly assigned option ids; each option name is already
+an exact NaCl stage name, so the name↔key mapping is 1:1 and needs no user
+input.
+
+*Branch 2 — a single-select field named `Status` already exists.* Its
+options were not created by `nacl-init` and are whatever the board already
+had (the observed example board has `Todo` / `In Progress` / `Done`) — they
+are reused, never overwritten. The first `field-list` call above already
+has everything needed for this branch: proceed straight to the mapping step
+below without re-querying, unless that mapping step decides to add an
+option (see below), in which case re-run `field-list` once more after the
+add, for the same reason as Branch 1.
+
+**Mapping step (Branch 2 only):** present the field's existing option names
+next to the nine NaCl stage keys, and ask the user to map each stage key to
+one of the existing options, one at a time. Offer a default only for an
+exact (case-insensitive, ignoring surrounding spaces/punctuation) name
+match, e.g. an option literally named `Done` defaults to stage key `done`,
+an option named `Backlog` defaults to `backlog` — do not offer a default
+for a near-miss (`In Progress` is not offered as a default for `in_work`).
+For any stage key the user does not map to an existing option, it is
+**unmapped**: ask whether to add a new option for that stage to the field
+(reusing this same ask-before-adding safeguard from Branch 1 — do not add
+silently, and this is the only mechanism for adding an option, in either
+branch). If the user declines, the stage stays unmapped.
+
+**Step E: Harvest ids and names into config.yaml**
+
+From the field-list payload that reflects the field's final state per Step D
+above (the re-queried one if Step D changed anything, the original one
+otherwise), take:
+```bash
+gh project field-list "$NUMBER" --owner "$OWNER" --format json \
+  --jq '.fields[] | select(.type == "ProjectV2SingleSelectField" and .name == "Status") | {id, options: [.options[] | {id, name}]}'
+```
+- the Status field `id` (a `PVTSSF_...` node id) → `github.status_field_id`
+- for each NaCl stage key that is mapped (Branch 1: all nine, by exact name;
+  Branch 2: whatever the mapping step resolved), the option's `id` →
+  `github.status.<key>` and the option's `name` → `github.status_names.<key>`.
+  Each option `id` is a short hex string (e.g. `f75ad846`) — **not** a
+  `PVTSSO_...` node id.
+- for each stage key left unmapped (Branch 2 only, user declined to add),
+  leave `github.status.<key>` and `github.status_names.<key>` empty, and
+  say so in the setup summary: verbs that touch that stage will no-op for
+  this board until the key is filled in, matching the degradation rule in
+  `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/tracker-protocol.md`.
+
+From `project list`/`project create` take the project `id` (`PVT_...` →
+`github.project_id`) and `number` (→ `github.project_number`). Write
+`github.owner` and `github.repo` from Step B. Use the key names in
+`${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/templates/config-yaml-template.yaml`.
+
+Then create the label set from `github.labels` if the labels do not exist:
+```bash
+gh label create "type:bug" --repo "$REPO" --color d73a4a --force
+```
+(repeat per label value in `github.labels.task_type`, `github.labels.module`,
+and `github.labels.source`)
+
+Report to the user: project number/title, how many of the nine Status
+options were found vs. created, and which labels were created/already
+present. No credential is written anywhere — authentication stays with
+`gh auth`.
 
 ---
 
@@ -787,7 +893,7 @@ config.yaml: [created / N fields auto-detected]
      tunable; see ${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/intake-scoring.md)
 
   Needs manual input:
-    yougile.*: not configured (no YouGile MCP found)
+    github.*: not configured (gh not authenticated, or user declined)
     credentials.*: not auto-detected (security)
     reports.*: not configured
 
@@ -823,33 +929,34 @@ Next steps (depending on project phase):
 ═══════════════════════════════════════════════
 ```
 
-If YouGile is configured, also output:
+If GitHub Projects is configured, also output a summary of what the setup
+flow (see "GitHub Projects Board Setup" above) actually did — it runs the
+`gh` calls itself, so this is a report, not a manual how-to:
 
 ```
 ═══════════════════════════════════════════════
-  YOUGILE SETUP INSTRUCTIONS
+  GITHUB PROJECTS SETUP SUMMARY
 ═══════════════════════════════════════════════
 
-1. Create a board in YouGile for this project
+Project: #[project_number] — [title] (owner: [owner])
+Status field: [status_field_id]
+Status options: [n]/9 found, [m]/9 created
+  UserRequests  → [status_names.user_requests]  ([status.user_requests])
+  Backlog       → [status_names.backlog]        ([status.backlog])
+  InWork        → [status_names.in_work]        ([status.in_work])
+  DevDone       → [status_names.dev_done]        ([status.dev_done])
+  ReadyToTest   → [status_names.ready_to_test]  ([status.ready_to_test])
+  Testing       → [status_names.testing]        ([status.testing])
+  ToRelease     → [status_names.to_release]      ([status.to_release])
+  Reopened      → [status_names.reopened]        ([status.reopened])
+  Done          → [status_names.done]            ([status.done])
 
-2. Create these columns (in this order):
-   - UserRequests  — user/client creates cards here
-   - Backlog       — agent decomposes into tasks
-   - InWork        — agent picks up for development
-   - DevDone       — development complete
-   - ReadyToTest   — ready for verification
-   - Testing       — agent verifying
-   - ToRelease     — verified, ready to deploy
-   - Reopened      — failed verification
-   - Done          — deployed to production
+Labels created/verified: [list from github.labels]
 
-3. Create stickers:
-   - "Type": feature, bug, task
-   - "Module": match your project modules
-   - "Source": user, agent
+Unmapped stages (if any): [list of stage keys left empty — verbs touching
+these will no-op until mapped]
 
-4. Copy column/sticker IDs into config.yaml
-   (Use YouGile API or browser dev tools)
+config.yaml → github.* populated.
 
 ═══════════════════════════════════════════════
 ```
@@ -865,7 +972,7 @@ If YouGile is configured, also output:
 3. **Bug Fix Protocol** — L1/L2/L3 classification, spec-first rule
 4. **Skill Routing** — "situation → skill" table
 5. **Documentation Rules** — "docs = source of truth", no ad-hoc, no placeholders
-6. **config.yaml** — project configuration (git, VPS, modules, YouGile, Docmost, deploy)
+6. **config.yaml** — project configuration (git, VPS, modules, GitHub Projects, Docmost, deploy)
 
 ### Optional Sections (filled when data available)
 
@@ -908,3 +1015,4 @@ For an existing project that hasn't adopted them yet: the user will see the `PLA
 - `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/fix-classification-rules.md` — L1/L2/L3 rules
 - `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/templates/config-yaml-template.yaml` — config.yaml template
 - `analyst-tool/server/src/services/project-registry.ts` — canonical `ProjectRecord` / `ProjectRegistry` types and atomic-write behaviour
+- `${CLAUDE_PLUGIN_ROOT}/nacl-tl-core/references/tracker-protocol.md` — exact `gh` commands for every status move and comment

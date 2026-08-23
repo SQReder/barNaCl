@@ -65,7 +65,8 @@ opt-out.
   `nav-actions-no-natural-entrypoint-evidence`
   (`nacl-tl-review/SKILL.md:253-254`)
   (provenance: `~/.nacl/wave-evidence/W7-ui-reachability.md:26`).
-- Exemptions are property-driven (`UseCase.actor='SYSTEM'`,
+- Exemptions are graph-driven (system actor via the `ACTOR` edge —
+  `SystemRole.name` `'SystemBot'` canonical / `'SYSTEM'` legacy,
   `UseCase.has_ui=false`, `UseCase.entrypoint_type IN ['deep-link-only',
   'embed-only']`) and recorded on the UseCase node or via a signed exception
   (`nacl-tl-review/SKILL.md:188-198`)

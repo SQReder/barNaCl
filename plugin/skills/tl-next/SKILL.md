@@ -153,8 +153,11 @@ Run `tl_actionable_tasks` from `graph-infra/queries/tl-queries.cypher`:
 
 ```cypher
 // tl_actionable_tasks
+// Actionable = every declared status except 'done' (vocabulary owner:
+// docs/graph-schema.md). Tasks parked in ready_for_review/approved are
+// surfaced, not hidden.
 MATCH (t:Task)
-WHERE t.status IN ['todo', 'pending']
+WHERE t.status IN ['pending', 'in_progress', 'ready_for_review', 'approved']
 AND NOT EXISTS {
   MATCH (t)-[:DEPENDS_ON]->(dep:Task) WHERE dep.status <> 'done'
 }
@@ -180,7 +183,7 @@ Run `tl_task_scoring` from `graph-infra/queries/tl-queries.cypher`:
 ```cypher
 // tl_task_scoring
 MATCH (t:Task)-[:IN_WAVE]->(w:Wave)
-WHERE t.status IN ['todo', 'pending']
+WHERE t.status IN ['pending', 'in_progress', 'ready_for_review', 'approved']
 AND NOT EXISTS {
   MATCH (t)-[:DEPENDS_ON]->(dep:Task) WHERE dep.status <> 'done'
 }
@@ -256,8 +259,11 @@ MATCH (t:Task)-[:IN_WAVE]->(w:Wave)
 RETURN w.number AS wave,
        count(t) AS total,
        count(CASE WHEN t.status = 'done' THEN 1 END) AS done,
+       count(CASE WHEN t.status = 'approved' THEN 1 END) AS approved,
+       count(CASE WHEN t.status = 'ready_for_review' THEN 1 END) AS ready_for_review,
        count(CASE WHEN t.status = 'in_progress' THEN 1 END) AS in_progress,
-       count(CASE WHEN t.status IN ['todo', 'pending'] THEN 1 END) AS pending,
+       count(CASE WHEN t.status = 'pending' THEN 1 END) AS pending,
+       count(CASE WHEN NOT t.status IN ['done', 'approved', 'ready_for_review', 'in_progress', 'pending'] THEN 1 END) AS off_vocabulary,
        CASE WHEN count(t) > 0
          THEN round(100.0 * count(CASE WHEN t.status = 'done' THEN 1 END) / count(t))
          ELSE 0 END AS progress_pct

@@ -9,7 +9,7 @@
   "tag": { "status": "done", "value": "v0.1.0", "pushed": true },
   "graph": { "status": "warn", "reason": "No IntakeItem nodes exist; Task statuses stale — reconcile with /nacl-tl-diagnose" },
   "release": { "status": "done", "url": "https://github.com/ITSalt/project-alpha/releases/tag/v0.1.0" },
-  "yougile": { "status": "skipped", "reason": "no tasks found in any column" },
+  "tracker": { "status": "skipped", "reason": "no tasks found in any status" },
   "operator_override": {
     "reason": "Graph task statuses not updated during dev waves — code confirmed committed to main, graph sync pending",
     "confirmed_by": "user",

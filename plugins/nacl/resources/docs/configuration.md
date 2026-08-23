@@ -64,13 +64,18 @@ graph:
   container_prefix: "my-project"
   boards_dir: "graph-infra/boards"
 
-yougile:
-  api_base: "https://yougile.com/api-v2"
-  project_id: "your-project-id"
-  board_id: "your-board-id"
-  columns:
-    dev_done: "column-id-for-dev-done"
-    done: "column-id-for-done"
+github:
+  owner: "your-org-or-user"
+  repo: "your-org-or-user/your-repo"
+  project_number: 3
+  project_id: "PVT_your-project-node-id"
+  status_field_id: "PVTSSF_your-status-field-id"
+  status:
+    dev_done: "your-dev-done-option-id"
+    done: "your-done-option-id"
+  status_names:
+    dev_done: "Dev Done"
+    done: "Done"
 
 deploy:
   ci_platform: "github-actions"
@@ -105,7 +110,7 @@ vps:
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `id` | string | no | auto-slugified from `name` | Stable project identifier (lowercased, spaces→hyphens, `[a-z0-9_-]` only). Registered in the analyst-tool project registry (Step 2d). If `config.yaml` exists but lacks `id`, `/nacl-init` injects it automatically (Migration check E) |
-| `name` | string | yes | — | Human-readable project name, used in reports and YouGile messages |
+| `name` | string | yes | — | Human-readable project name, used in reports and GitHub issue messages |
 | `stack` | string | no | — | Technology stack description, included in context for dev skills |
 | `description` | string | no | — | Short project description, included in context for dev skills |
 
@@ -139,6 +144,27 @@ Defines frontend and backend modules. Each module key is arbitrary — common na
 | `[name].build_cmd` | string | no | `npm run build` | Command to build the module |
 | `[name].git_strategy` | string | no | inherits `git.strategy` | Per-module git strategy override (legacy format) |
 | `[name].git_base_branch` | string | no | inherits `git.main_branch` | Per-module base branch override (legacy format) |
+
+---
+
+### `repo_checks` (optional — repo-wide review gate commands)
+
+Declares the repo-wide lint / typecheck / test commands run by the
+`nacl-tl-review` Repo-wide Check Gate on the wave-tip commit. Each key is
+optional and used verbatim; missing keys fall through to package-manager
+autodetect (`packageManager` field, else lockfile). Distinct from
+`modules.[name].test_cmd`, which drives the per-task dev/fix inner loop.
+The chain selects *which* commands run, never *whether* they run — a
+missing script still fails the stage, and red checks still refuse
+VERIFIED. Full semantics: `nacl-tl-core/references/config-schema.md`
+§ `repo_checks`.
+
+```yaml
+repo_checks:
+  lint: "npm run lint --workspaces"
+  typecheck: "npm run typecheck --workspaces"
+  test: "npm run test --workspaces"
+```
 
 ---
 
@@ -221,38 +247,45 @@ creates a shared-graph `(:Project)` authorization boundary. See the
 **Secrets are never committed.** Remote mode requires `graph.remote.secret_source`. The exact
 `env:NEO4J_PASSWORD` reference reads `NEO4J_PASSWORD` only from the current runtime environment;
 `server-route:<id>` delegates resolution to the external provider configured by
-`NACL_SERVER_ROUTE_SECRET_PROVIDER`. `.mcp.json` stores only that opaque reference plus launcher and
-route metadata, never a raw or shared password. If the selected environment variable or provider is
-unavailable, initialization and connection fail closed; there is no demo/default password fallback.
+`NACL_SERVER_ROUTE_SECRET_PROVIDER`. In the Codex Skills-only path, the project
+`.codex/config.toml` stores only a launcher command and non-secret MCP metadata;
+the launcher resolves the exact secret source at runtime. A root `.mcp.json`
+stores only an opaque reference in Claude or documented full-plugin
+compatibility flows; it is not the Codex project pickup file. If the selected
+environment variable or provider is unavailable, initialization and connection
+fail closed; there is no demo/default password fallback.
 
 ---
 
-### `yougile` (optional)
+### `github` (optional)
 
-YouGile integration for task tracking. If omitted, ship/deploy skills skip task moves and just report locally.
+GitHub Issues + Projects v2 integration for task tracking. If omitted, ship/deploy skills skip status moves and just report locally.
 
-The API token is **not** a config.yaml key — it is supplied via the `YOUGILE_API_KEY` environment variable to the YouGile MCP server (`nacl-init` locates it with `grep -r "YOUGILE_API_KEY" ~/.claude.json`).
+There is no API token key in config.yaml — authentication is `gh` CLI authentication. The `project` scope is required: `gh auth refresh -s project`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `api_base` | string | no | `https://yougile.com/api-v2` | YouGile API base URL |
-| `project_id` | string | yes | — | YouGile project identifier |
-| `board_id` | string | yes | — | YouGile board identifier; `nacl-init` checks this to decide whether YouGile is configured |
-| `columns.user_requests` | string | no | — | Column where the user/client creates cards |
-| `columns.backlog` | string | no | — | Column where the agent decomposes cards into tasks |
-| `columns.in_work` | string | no | — | Column for tasks picked up for development |
-| `columns.dev_done` | string | no | — | Column ID to move tasks to after `nacl-tl-ship` |
-| `columns.ready_to_test` | string | no | — | Column for tasks ready for verification |
-| `columns.testing` | string | no | — | Column for tasks under agent verification |
-| `columns.to_release` | string | no | — | Column for verified tasks ready to deploy |
-| `columns.reopened` | string | no | — | Column for tasks that failed verification |
-| `columns.done` | string | no | — | Column ID to move tasks to after successful production deploy |
-| `stickers.task_type` | object | no | — | Sticker id + states (`task`/`bug`/`feature`) for classifying card type |
-| `stickers.module` | object | no | — | Sticker id + per-module states (e.g. `{ frontend: "id", backend: "id" }`) — read by `nacl-tl-reopened` |
-| `stickers.source` | object | no | — | Sticker id + states (`user`/`agent`) for tracking card origin |
-| `auto_create_bugs.critical` | boolean | no | `true` | Always create a bug task on critical QA findings (cannot disable) |
-| `auto_create_bugs.major` | boolean | no | `true` | Create a bug task (Reopened column) on major QA findings |
-| `auto_create_bugs.minor` | boolean | no | `false` | Create a bug task on minor QA findings |
+| `owner` | string | yes | — | Login that owns the project (user or org) |
+| `repo` | string | yes | — | `owner/name` — the repo where issues live |
+| `project_number` | number | yes | — | Projects v2 number, from the project URL |
+| `project_id` | string | yes | — | `PVT_...` node id, resolved once by `nacl-init`; the key `nacl-init` checks to decide whether the tracker is configured |
+| `status_field_id` | string | yes | — | `PVTSSF_...` id of the single-select "Status" field |
+| `status.user_requests` | string | no | — | Status option id where the user/client creates issues |
+| `status.backlog` | string | no | — | Status option id where the agent decomposes issues into tasks |
+| `status.in_work` | string | no | — | Status option id for tasks picked up for development |
+| `status.dev_done` | string | no | — | Status option id to move tasks to after `nacl-tl-ship` |
+| `status.ready_to_test` | string | no | — | Status option id for tasks ready for verification |
+| `status.testing` | string | no | — | Status option id for tasks under agent verification |
+| `status.to_release` | string | no | — | Status option id for verified tasks ready to deploy |
+| `status.reopened` | string | no | — | Status option id for tasks that failed verification |
+| `status.done` | string | no | — | Status option id to move tasks to after successful production deploy |
+| `status_names.*` | string | no | — | Display name (e.g. `"Done"`) for each `status.*` option id above, same nine keys — harvested by `nacl-init` in the same `gh project field-list` pass as the ids, so `list_by_status` never re-fetches names at runtime |
+| `labels.task_type` | object | no | see template | Label names (`task`/`bug`/`feature`) for classifying issue type |
+| `labels.module` | object | no | `{}` | Per-module label names (e.g. `{ frontend: "module:frontend" }`) — read by `nacl-tl-reopened` |
+| `labels.source` | object | no | see template | Label names (`user`/`agent`) for tracking issue origin |
+| `auto_create_bugs.critical` | boolean | no | `true` | Always create a bug issue on critical QA findings (cannot disable) |
+| `auto_create_bugs.major` | boolean | no | `true` | Create a bug issue (`reopened` status) on major QA findings |
+| `auto_create_bugs.minor` | boolean | no | `false` | Create a bug issue on minor QA findings |
 
 ---
 
@@ -361,6 +394,7 @@ Skills use the following priority order when looking up values:
 | Base branch | `git.main_branch` > `modules.[name].git_base_branch` > fallback `main` |
 | Branch prefix | `git.branch_prefix` > fallback `feature/` |
 | Test command | `modules.[name].test_cmd` > fallback `npm test` |
+| Repo-wide checks (review gate) | `repo_checks.<stage>` > package-manager autodetect (`packageManager` / lockfile) > `unrunnable` |
 | Build command | `modules.[name].build_cmd` > fallback `npm run build` |
 | Module path | `modules.[name].path` > auto-detect from `package.json` |
 | Deploy method | `deploy.staging.method` > `deploy.method` > fallback `github-actions` |
@@ -378,34 +412,40 @@ If `config.yaml` is missing entirely, all fields fall back to their defaults. Sk
 
 A literal branch name in a git command inside a shell code fence is rejected by CI (`scripts/check-branch-literals.sh`, wired into `Lint Skills`). Prose, output blocks, and prohibition rules ("never `git checkout main`") are not flagged; if a literal is genuinely intentional, append `# branch-literal-ok` to that line. The runtime counterpart of this rule — what to do when you *find* such a hardcoded value in an existing skill — is in `nacl-tl-core/references/tl-protocol.md`, § 8 "Дефекты в глобальных скиллах (выноси и жди)" ("Skill / framework defects — surface and wait").
 
-## Codex Plugin and Public Service
+## Codex Skills-only and Project-local MCP
 
-### Local installed candidate
+### Public Skills-only path
 
-The full Codex plugin reads the same project `config.yaml`; it does not add a
-second project configuration schema. The verified local candidate resolves a
-project, then uses named gateway operations and runtime-resolved credentials.
-Local stdio is an installed-candidate and development transport. The normal
-user installs the full plugin through the Codex UI, while the skills-only
-layout is compatibility-only.
+The official Codex product is one Skills-only UI installation. It reads the
+same project `config.yaml`; it does not add a second NaCl project schema.
+`nacl-init` first presents an exact plan and then, after confirmation, creates
+or connects the project's Neo4j Community stack, installs the pinned
+`neo4j-mcp`, and merges one no-secret `mcp_servers` entry into the project
+`.codex/config.toml`. It preserves unrelated MCP entries and stops after the
+write. A new task in the same project is required before MCP handshake, schema,
+read, confirmed-write, and read-back verification.
 
-### Production boundary
+### Compatibility and authorization boundary
 
-No public-only Codex settings are active yet. The Streamable HTTP endpoint,
-OAuth deployment, domain, release, and marketplace submission are `NOT_RUN`,
-so this reference does not invent fields for them. The production gateway must
-authenticate an OAuth principal, map it to an allowed Neo4j server, allow
-same-server project selection, and deny cross-server routing. The current
-authorization boundary is the server: access to it implies access to all
-project databases hosted there. `graph.project_scope` is routing/provenance,
-not authorization. Secrets remain in runtime secret stores or environment;
-they are never package data or committed config.
+The Git/full-plugin package and root `.mcp.json` remain development, Claude,
+and explicitly documented compatibility paths; neither is required after the
+official Skills-only installation. The authorization boundary is the Neo4j
+server: access to it implies access to every project database hosted there,
+while another server requires a separate grant. `graph.project_scope` is
+routing/provenance, not authorization.
+
+For local bootstrap, the generated password is stored only in the project's
+gitignored, owner-only `graph-infra/.env`. The project-local launcher validates
+that file and supplies the password to its child process through the child
+environment. `.codex/config.toml`, logs, tool arguments, the uploaded bundle,
+and committed configuration contain no raw secret. The official path requires
+no public MCP endpoint, hosted gateway, or managed graph service.
 
 ---
 
 ## Minimal Configs
 
-**TL-only project (no graph, no YouGile):**
+**TL-only project (no graph, no GitHub Projects):**
 
 ```yaml
 project:

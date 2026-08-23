@@ -15,6 +15,6 @@
     }
   },
   "release": { "status": "pending" },
-  "yougile": { "status": "skipped", "reason": "fixture; no YouGile" },
+  "tracker": { "status": "skipped", "reason": "fixture; no tracker" },
   "exceptions": []
 }
