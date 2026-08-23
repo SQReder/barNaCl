@@ -174,6 +174,7 @@ WITH [
   ['DEPENDS_ON',     'UseCase',   'UseCase'],
   ['DEPENDS_ON',     'Module',    'Module'],
   ['IMPLEMENTS',     'Task',      'APIEndpoint'],
+  ['IMPLEMENTS',     'FeatureRequest', 'Decision'],
   ['GENERATES',      'UseCase',   'Task'],
   ['VERIFIED_BY',    'Slice',     'Task'],
   ['ASSESSES',       'Premortem', 'Task'],

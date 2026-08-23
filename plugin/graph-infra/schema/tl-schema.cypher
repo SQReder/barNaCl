@@ -43,6 +43,9 @@ CREATE INDEX index_task_title IF NOT EXISTS  FOR (n:Task) ON (n.title);
 // Wave.number — the merge key nacl-tl-plan Step 2.4 writes by (Wave.id is derived
 // from it as 'WAVE-<number>'). Uniqueness makes the single-wave-per-number
 // guarantee structural; the constraint also backs number lookups with an index.
+// Databases that ran the pre-constraint schema carry a plain index on the same
+// label/property, and Neo4j refuses the constraint while it exists — drop first.
+DROP INDEX index_wave_number IF EXISTS;
 CREATE CONSTRAINT constraint_wave_number IF NOT EXISTS  FOR (n:Wave) REQUIRE n.number IS UNIQUE;
 
 // APIEndpoint.path — lookup by path

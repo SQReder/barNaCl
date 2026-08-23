@@ -533,7 +533,7 @@ plan-generated tasks:
 MERGE (t:Task {id: $taskId})           // TECH-<KEBAB-SLUG>, e.g. TECH-GRAPH-NORMALIZE
 SET t.title = $title,
     t.type = 'tech',
-    t.status = 'pending',
+    t.status = coalesce(t.status, 'pending'),  // never reset an in-flight task on re-run
     t.synthetic = true,                 // MANDATORY: not produced by a plan run
     t.authored_by = 'hand-written',     // MANDATORY: names the writer
     t.created = coalesce(t.created, datetime()),
